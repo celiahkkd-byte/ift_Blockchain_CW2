@@ -1,0 +1,43 @@
+{
+  "name": "SVT Distribution Report 2026-04",
+  "description": "Monthly disclosure metadata linked to an on-chain Steam Revenue Token revenue deposit for the April 2026 accounting period.",
+  "document_type": "Distribution Report Metadata",
+  "report_type": "Monthly cash-flow distribution",
+  "period": "2026-04",
+  "network": "SELECTED_TESTNET",
+  "asset_reference": "Steam Network Revenue Pool - Park A",
+  "distribution_memo": "April net cash flow",
+  "settlement_token": {
+    "name": "Mock USD",
+    "symbol": "mUSD",
+    "decimals": 6
+  },
+  "financials": {
+    "gross_revenue": "1250000.00",
+    "operating_costs": "240000.00",
+    "maintenance_costs": "10000.00",
+    "eligible_net_cash_flow": "1000.00"
+  },
+  "distribution_basis": "Eligible net cash flow for the period was deposited to the token contract and becomes claimable by SVT holders on a pro-rata basis.",
+  "onchain_distribution": {
+    "token_contract_address": "0xTOKEN_CONTRACT_ADDRESS",
+    "distribution_transaction_hash": "0xDISTRIBUTION_TRANSACTION_HASH",
+    "distribution_amount_smallest_unit": 1000000000,
+    "distribution_amount_display": "1000.00",
+    "report_uri": "ipfs://DISTRIBUTION_REPORTS_CID/2026-04.json",
+    "report_hash": "0xREPORT_CONTENT_HASH"
+  },
+  "supporting_documents": [
+    "ipfs://DISTRIBUTION_SUPPORTING_DOCS_CID/2026-04-report.pdf",
+    "ipfs://DISTRIBUTION_SUPPORTING_DOCS_CID/2026-04-metering.csv"
+  ],
+  "verification_note": "The reported figures and supporting files should reconcile with the off-chain accounting evidence referenced in the coursework submission.",
+  "update_required_fields": [
+    "network",
+    "onchain_distribution.token_contract_address",
+    "onchain_distribution.distribution_transaction_hash",
+    "onchain_distribution.report_uri",
+    "onchain_distribution.report_hash",
+    "supporting_documents"
+  ]
+}
