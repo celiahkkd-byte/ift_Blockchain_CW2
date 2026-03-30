@@ -6,6 +6,7 @@
   "period": "2026-04",
   "network": "SELECTED_TESTNET",
   "asset_reference": "Steam Network Revenue Pool - Park A",
+  "reporting_entity_role": "SPV issuer",
   "distribution_memo": "April net cash flow",
   "settlement_token": {
     "name": "Mock USD",
@@ -31,7 +32,7 @@
     "ipfs://DISTRIBUTION_SUPPORTING_DOCS_CID/2026-04-report.pdf",
     "ipfs://DISTRIBUTION_SUPPORTING_DOCS_CID/2026-04-metering.csv"
   ],
-  "verification_note": "The reported figures and supporting files should reconcile with the off-chain accounting evidence referenced in the coursework submission.",
+  "verification_note": "The reported figures and supporting files should reconcile with the off-chain accounting evidence referenced in the coursework submission. For coursework purposes, the report is assumed to be prepared by the SPV issuer responsible for the tokenised product.",
   "update_required_fields": [
     "network",
     "onchain_distribution.token_contract_address",

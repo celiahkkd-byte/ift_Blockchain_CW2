@@ -13,6 +13,33 @@ agreements. After fuel, electricity, maintenance, water treatment, labour, and
 network losses are deducted, the remaining eligible amount forms the
 distributable cash-flow pool.
 
+For assessment purposes, the key point is not to prove that a specific steam
+network valuation is objectively correct in the real world. The more important
+requirement is to explain clearly why the token has value and how that value
+could be defended. In this design, value comes from a forecast stream of
+eligible net cash flows, not from speculative branding alone.
+
+An indicative valuation logic can therefore be stated as follows:
+
+- estimate expected annual distributable net cash flow from the steam network,
+- define what proportion of that cash-flow pool is allocated to token holders,
+- choose a fixed token supply that divides that economic right into tradable
+  units,
+- set the primary sale price as an implied entry price for that expected future
+  income stream, while acknowledging uncertainty and operating risk.
+
+Value and market price should not be treated as identical. The token's
+underlying value comes from the expected economics of the revenue right, whereas
+the market price may later move above or below that value because of liquidity,
+sentiment, crypto-market conditions, or changes in business outlook. The report
+should therefore distinguish:
+
+- intrinsic or modelled value: the economic case derived from expected future
+  cash flows and token rights,
+- primary issue price: the issuer's initial selling price in the primary sale,
+- secondary-market price: the price later discovered through trading, which may
+  diverge materially from the original model.
+
 ## 2. Rationale for Tokenisation
 
 Industrial infrastructure cash flows are usually hard to access for smaller
@@ -24,7 +51,50 @@ corporate equity. Tokenisation improves:
 - transparency: balances, transfers, and distribution events become auditable,
 - operational clarity: revenue deposits and claims can be standardised on-chain.
 
-## 3. Token Structure and Design
+This design also gives a clearer answer to the question "why tokenize this
+asset rather than simply keep it off-chain?":
+
+- the SPV issuer can raise funding from a broader base of investors,
+- the SPV issuer can separate the tokenised revenue right from the underlying
+  physical infrastructure title for product-design purposes,
+- investors receive a standardised, transferable unit rather than a bespoke
+  private contract,
+- each distribution period can be linked to disclosure metadata, which improves
+  auditability compared with informal spreadsheet-based allocation.
+
+## 3. Stakeholder Benefits
+
+### Role Assumption for the Coursework
+
+This design adopts one default issuer assumption: the tokenised product is
+issued by the `SPV issuer`. The report therefore assumes that the SPV issuer
+has the authority to package the revenue interest and offer the token to
+investors.
+
+This should be stated clearly in the report because the product design depends
+on an identifiable issuing party rather than an abstract token appearing without
+commercial authority.
+
+### Holder Benefits
+
+- access to a revenue-producing infrastructure exposure in smaller ticket sizes,
+- pro-rata entitlement to deposited cash flows,
+- transferability through ordinary ERC-20 wallet flows,
+- clearer visibility over balances, deposits, and claims,
+- the possibility of capital gain if the market later prices the revenue right
+  more highly.
+
+### Issuer or SPV Benefits
+
+- a programmable primary issuance process,
+- a clearer separation between the operating asset and the tokenised revenue
+  interest,
+- potentially lower friction for investor onboarding than bespoke paper-based
+  syndication,
+- transparent distribution records that can support reporting and investor
+  relations.
+
+## 4. Token Structure and Design
 
 The design uses a fungible token because each holder owns the same type of
 claim on the same pooled revenue stream. If the project instead tokenised
@@ -38,16 +108,112 @@ rather than proposing a novel standard. The project-specific elements are the
 economic rights, supply model, issuance path, and revenue-distribution logic,
 not the token standard itself.
 
+### Token Parameters
+
+- token name: `Steam Revenue Token`
+- token symbol: `SVT`
+- decimals: `18`
+- initial maximum issuance: fixed at deployment
+- treasury designation: explicitly stored on-chain and only updated after any
+  remaining treasury inventory has been migrated or exhausted
+- future financing path: staged treasury inventory release rather than open-ended minting
+- transferability: standard ERC-20 wallet-to-wallet transfer
+- optional reduction feature: `burn(...)` and `burnFrom(...)`
+- policy anchoring: `policyURI` can reference issuance and value-support rules
+
+These parameters matter because the coursework asks not only for code, but also
+for a clear explanation of what kind of token has actually been designed.
+
+### Rights, Obligations, and Incentives
+
+The tokenomics should be read as the "rule of the game" for the holder:
+
+- if an investor buys `SVT`, the investor receives a pro-rata claim on whatever
+  settlement-token revenue is deposited for token holders,
+- if the issuer uses the split-policy path, the holder share is determined by
+  the configured `holderRevenueShareBps`,
+- if the investor transfers the token later, future revenue follows the new
+  holder because the entitlement is attached to token ownership,
+- if the investor wants liquidity, the investor can transfer or sell the token
+  through ordinary ERC-20 compatible infrastructure once a counterparty or venue
+  exists.
+
+The token does not automatically create rights outside the documented product
+scope. In particular, the current design does not by itself grant:
+
+- legal title to the physical steam network assets,
+- governance rights over plant operations,
+- guaranteed secondary-market liquidity,
+- guaranteed future price appreciation.
+
+This distinction is important in the report because it shows that the token
+design is economically specific rather than vague or over-claimed.
+
+### Supply Discipline and Follow-On Financing
+
+The current design deliberately keeps supply fixed rather than relying on
+owner-controlled minting after launch. That choice is more credible for a
+revenue-rights token because it preserves the meaning of each holder's
+percentage share in the defined pool.
+
+If the product later needs follow-on financing, the intended path is:
+
+- keep part of the fixed supply in treasury,
+- sell an initial tranche through `PrimaryIssuancePool`,
+- release further treasury inventory in later tranches if additional funding is
+  needed,
+- avoid changing total supply unless a genuinely new product or new asset pool
+  is created.
+
+This allows financing flexibility without weakening supply discipline. The key
+distinction is that "follow-on financing" in this design does not mean
+post-launch minting. It means staged release of already-existing treasury
+inventory. The economic effect is therefore different from an owner minting new
+tokens into circulation:
+
+- treasury release changes who holds the fixed supply,
+- minting changes the size of the supply itself,
+- treasury release preserves the maximum token count known to investors at
+  deployment,
+- minting would risk diluting the holder's percentage claim on the product.
+
+### Value-Support and Redemption Design
+
+The current implementation also supports an optional issuer-managed buyback
+mechanism. This should be described carefully:
+
+- it is not an automatic guarantee that the token will always trade at a target
+  price,
+- it is a funded redemption path that the issuer may activate,
+- it can be limited to a defined buyback time window,
+- it can require a minimum notice period before the buyback window begins,
+- it requires a defined buyback price and a real settlement-token reserve,
+- holder revenue claims must only draw from settlement-token liquidity that
+  remains after the buyback reserve is ring-fenced,
+- it can be documented through a dedicated policy URI rather than left as an
+  unwritten promise,
+- it gives holders a clearer exit option than a purely verbal future promise.
+
 ### On-chain Components
 
 - `SteamRevenueToken.sol`
   - fixed supply at deployment,
+  - explicit treasury designation for inventory and treasury references,
+  - labelled treasury inventory release without minting,
   - ERC-20 transfer and allowance logic,
   - pausable transfers,
   - revenue deposit recording,
+  - unique period registration so the same accounting period is not processed twice,
+  - automatic distribution snapshots for each formal period,
   - report URI and hash anchoring for each deposit,
+  - policy URI anchoring for product rules and value-support terms,
+  - optional reference oracle metadata hook,
   - pro-rata stablecoin claim mechanism,
   - optional burning,
+  - optional buyback reserve funding,
+  - optional minimum notice period before a buyback window begins,
+  - optional buyback window scheduling,
+  - optional holder redemption at a configured buyback price,
   - on-chain asset reference metadata,
   - contract-level disclosure URIs,
   - claimed-versus-deposited accounting.
@@ -59,7 +225,7 @@ not the token standard itself.
 - `MockStablecoin.sol`
   - optional local testing asset retained for non-submission validation only.
 
-## 4. Market Access and Liquidity Design
+## 5. Market Access and Liquidity Design
 
 Primary issuance is handled by `PrimaryIssuancePool`. The issuer transfers a
 portion of the fixed SVT supply into the sale contract, sets a stablecoin price,
@@ -71,7 +237,27 @@ This keeps the design realistic: tokenisation improves transferability and
 supports the possibility of liquidity, but it does not guarantee a deep
 secondary market.
 
-## 5. Cash-Flow Distribution Logic
+For investor communication, it is better to describe a staged liquidity plan
+than to imply instant and guaranteed liquidity. A reasonable roadmap is:
+
+- short term: primary issuance and manual wallet-to-wallet or OTC transfers,
+- medium term: optional DEX listing once enough circulating supply and treasury
+  support exist,
+- longer term: broader market making, issuer-funded buybacks or redemptions, and
+  managed liquidity support if the product reaches sufficient scale.
+
+If the report wants a lock-up or gradual release policy, that can be presented
+as a product rule even if it is not fully hard-coded. For example, the issuer
+may state that treasury inventory intended for liquidity support is released in
+phases after launch. The important point is to explain the investor exit path
+clearly rather than promising perfect liquidity.
+
+In the present codebase, the buyback path is implemented as an optional reserve-
+funded redemption facility rather than as a legally binding promise to repurchase
+all tokens at a fixed value forever. That distinction helps keep the design
+credible.
+
+## 6. Cash-Flow Distribution Logic
 
 The issuer periodically calls `depositRevenue(...)` on `SteamRevenueToken`,
 transferring stablecoins into the contract. The contract uses a magnified
@@ -84,20 +270,106 @@ means:
   payouts,
 - holders can claim revenue on demand via `claimRevenue()`,
 - each deposit can be linked to a report URI or hash for disclosure and audit.
+- each formal accounting period can only be processed once, which reduces the
+  risk of duplicate period reporting in the on-chain history.
 
-## 6. Risks and Limitations
+The implementation supports two revenue-routing modes:
+
+- `depositRevenue(...)`: the issuer deposits the amount already designated for
+  token holders,
+- `depositGrossRevenue(...)`: the issuer deposits gross revenue, and the
+  contract automatically allocates a configurable share to holders while routing
+  the residual portion to a designated recipient.
+
+This adds extensibility without changing the underlying ERC-20 token standard.
+
+### Safe Handling of More Complex Integrations
+
+Some production-style features are acknowledged in this design, but they are
+handled cautiously so that the core product remains explainable and deployable:
+
+- Existing USDC-style settlement: supported through the generic payout-token
+  design, without hard-coding a single issuer's token into the contract.
+- Snapshot support: implemented as distribution snapshots for auditability,
+  while claims still rely on the simpler per-share accounting model.
+- DEX support: treated as external market infrastructure rather than as contract
+  logic embedded in the token itself.
+- Oracle support: treated as an optional reference input rather than as a direct
+  controller of payout accounting or redemption amounts.
+- Multisig governance: treated as a deployment and ownership configuration
+  choice, using ownership transfer, rather than as a custom governance layer
+  built into the token.
+
+## 7. User Scenario
+
+The current implementation supports a focused investment-style user scenario
+rather than a consumption or access-token scenario. A typical holder journey is:
+
+1. the investor acquires `SVT` in the primary sale,
+2. the investor keeps the token as a claim on future revenue deposits,
+3. the investor periodically calls `claimRevenue()` after each distribution,
+4. the investor may later transfer or sell the token using ordinary ERC-20
+   wallet infrastructure.
+
+This is a coherent coursework scenario because it answers the practical
+question, "why would someone buy the token?" The answer is that the holder is
+buying a divisible claim on a defined revenue source, with on-chain transfer and
+distribution mechanics.
+
+## 8. Function-Level Explanation
+
+The report does not need to explain every possible Solidity line. It should,
+however, explain the most important functions clearly:
+
+- `transfer(...)`: enables secondary transferability between holders,
+- `approve(...)` and `transferFrom(...)`: enable delegated movement and sale
+  settlement through `PrimaryIssuancePool`,
+- `purchase(...)` and `purchaseExactTokens(...)`: define how investors enter the
+  product,
+- `depositRevenue(...)`: records and distributes the holder-designated share,
+- `depositGrossRevenue(...)`: applies an explicit split policy on-chain,
+- `setTreasury(...)`: keeps the treasury role explicit and only permits a
+  treasury-reference change after the previous treasury inventory has been
+  migrated or exhausted,
+- `setPolicyURI(...)`: anchors the policy document that explains product rules,
+- `claimRevenue()`: lets holders realise their economic benefit,
+- `fundBuybackReserve(...)`: lets the issuer preload a funded redemption pool,
+- `setMinimumBuybackNoticePeriod(...)`: enforces advance notice before a new
+  buyback window starts,
+- `setBuybackWindow(...)`: lets the issuer schedule redemption availability more
+  credibly,
+- `redeemToBuyback(...)`: lets a holder exit through the optional buyback path,
+- `burn(...)`: allows supply reduction if the issuer later chooses buybacks or
+  retirement,
+- `pause()`: provides emergency operational control without changing the core
+  token standard.
+
+These are the functions most worth discussing because they correspond directly
+to the holder's rights, the issuer's controls, and the token's market
+behaviour.
+
+## 9. Risks and Limitations
 
 - Legal enforceability remains off-chain. The smart contract cannot itself prove
   that the SPV genuinely ring-fenced real-world revenues.
+- Smart-contract risk remains present: implementation bugs, logic mistakes, or
+  unexpected interactions may affect transfers, claims, or redemption flows.
+- Wallet and custody risk remains material: investors may lose access to private
+  keys, send funds to the wrong address, or rely on insecure wallet practices.
+- Chain and infrastructure risk remains relevant: Ethereum congestion,
+  unexpected outages, scaling constraints, RPC failures, or future ecosystem
+  changes may disrupt usage.
 - Revenue quality depends on customer concentration, tariff design, and
   operating performance of the steam network.
 - Stablecoin settlement introduces counterparty and token-selection risk.
 - Transferability does not automatically create a liquid secondary market.
+- Market-price volatility may be substantial, and traded price may diverge from
+  modelled value for long periods.
 - Emergency pausing improves operational control but introduces governance
   centralisation.
 - Admin recovery functions must be constrained to unsupported assets only.
 
-## 7. Role of DeFi and Blockchain Infrastructure
+## 10. Role of DeFi and Blockchain Infrastructure
 
 Blockchain infrastructure adds value at several stages of the product life
 cycle:
@@ -107,13 +379,51 @@ cycle:
 - record-keeping: balances and transfers are transparent,
 - distribution: smart contracts make revenue-sharing programmable,
 - secondary trading: compatibility with ERC-20 venues supports discovery and
-  transfer.
+  transfer,
+- buyback execution: DeFi-compatible settlement tokens can also support issuer-
+  funded redemption or value-support mechanisms.
 
-## 8. Minimal Transaction Flow
+## 11. Whole Lifecycle View
+
+The product should be explained as a full lifecycle rather than as an isolated
+token deployment:
+
+1. asset selection and value thesis,
+2. token issuance and fixed-supply design,
+3. primary sale and investor onboarding,
+4. policy anchoring, revenue reporting, and disclosure publication,
+5. periodic revenue distribution to holders,
+6. secondary transfer or trading,
+7. optional buyback, redemption, or supply retirement.
+
+This lifecycle framing is useful because it shows how blockchain infrastructure
+supports the asset from issuance through post-issuance management, not just at
+the point of deployment.
+
+## 12. Minimal Transaction Flow
 
 1. The SPV deploys `SteamRevenueToken` as an ERC-20 token with a fixed supply, using Remix or an equivalent wallet-connected interface.
 2. The SPV deploys `PrimaryIssuancePool` and transfers sale inventory into it.
 3. For testnet demonstration, the SPV identifies an existing ERC-20 settlement token on the selected network.
 4. Investors approve the sale contract and purchase SVT using that settlement token.
-5. The operator deposits each accounting period's eligible net cash flow using the same settlement token.
+5. The operator deposits each accounting period's eligible net cash flow, either
+   directly through `depositRevenue(...)` or through `depositGrossRevenue(...)`
+   with a configurable holder share.
 6. Holders claim their pro-rata share from the token contract.
+7. If the issuer activates a funded buyback path, holders may also redeem tokens
+   through `redeemToBuyback(...)`.
+
+## 13. Report Framing Note
+
+For the final written submission, the strongest framing is:
+
+- the asset is a revenue-producing real-world infrastructure cash-flow pool,
+- the value source is the forecast net income generated by the underlying
+  service contracts,
+- the token standard is existing ERC-20,
+- token value and token price are related but not identical,
+- the tokenisation benefit is better divisibility, transferability,
+  transparency, and operational standardisation,
+- the holder benefit is revenue participation plus transferability,
+- the issuer benefit is programmable fundraising, cleaner reporting, and optional
+  post-issuance value-support tools such as buyback reserves.

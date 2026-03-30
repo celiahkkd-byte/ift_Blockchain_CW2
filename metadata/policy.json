@@ -1,0 +1,35 @@
+{
+  "name": "SVT Issuance and Value-Support Policy",
+  "description": "Policy-level disclosure metadata describing issuance, treasury, distribution, and optional buyback rules for Steam Revenue Token.",
+  "document_type": "Policy Metadata",
+  "asset_reference": "Steam Network Revenue Pool - Park A",
+  "issuer_role": "SPV issuer",
+  "treasury_role": "Treasury wallet holding initial inventory, supporting liquidity actions, and receiving treasury-directed flows where applicable.",
+  "distribution_policy": {
+    "holder_distribution_path": "Revenue may be deposited directly for holders through depositRevenue(...) or allocated from gross revenue through depositGrossRevenue(...).",
+    "period_rule": "Each formal accounting period label should be used once in the on-chain distribution history.",
+    "supporting_report_requirement": "Each formal distribution should include a report URI, a report hash, or both.",
+    "snapshot_rule": "Each formal distribution should also create an on-chain distribution snapshot for audit and explanation purposes."
+  },
+  "financing_policy": {
+    "supply_rule": "SVT is designed as a fixed-supply token without an open-ended post-launch mint path.",
+    "follow_on_funding_rule": "If additional financing is needed, the preferred route is staged release of treasury-held inventory rather than new token minting.",
+    "treasury_release_rule": "Treasury inventory may be released in labelled tranches to a sale or distribution destination.",
+    "treasury_rotation_rule": "If the treasury wallet changes, any remaining treasury inventory should first be migrated out of the previous treasury address before the on-chain treasury reference is updated."
+  },
+  "market_infrastructure_policy": {
+    "dex_rule": "DEX or OTC trading should be treated as external market infrastructure built on ERC-20 compatibility rather than as router logic hard-coded into the token contract.",
+    "oracle_rule": "A reference oracle may be disclosed or configured, but core revenue accounting should not depend on oracle input.",
+    "governance_rule": "Production ownership may be transferred to a multisig controller through the existing ownership-transfer process."
+  },
+  "buyback_policy": {
+    "type": "Optional funded redemption facility",
+    "activation_rule": "The buyback path only operates when activated by the SPV issuer.",
+    "pricing_rule": "The buyback price is set on-chain through buybackPricePerToken.",
+    "notice_rule": "A buyback window should respect the configured minimum buyback notice period before it becomes active.",
+    "reserve_rule": "Redemption depends on a prefunded settlement-token reserve.",
+    "window_rule": "The SPV issuer may define a buyback window to limit redemption to a specified time period."
+  },
+  "disclaimer": "This policy metadata is a coursework disclosure template. It does not by itself create legal rights beyond the product design and off-chain documentation.",
+  "update_required_fields": []
+}

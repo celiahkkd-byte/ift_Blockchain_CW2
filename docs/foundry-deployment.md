@@ -14,6 +14,7 @@ Before deployment, replace the placeholder values in:
 
 - `metadata/contract.json`
 - `metadata/asset.json`
+- `metadata/policy.json`
 - `metadata/reports/2026-04.json`
 
 Then upload the metadata files to IPFS and place the resulting URIs in `.env`.
@@ -31,7 +32,9 @@ Populate the following values:
 - `RPC_URL`
 - `PRIVATE_KEY`
 - `SETTLEMENT_TOKEN_ADDRESS`
-- final IPFS URIs for `CONTRACT_URI` and `ASSET_DOCUMENT_URI`
+- `TREASURY_ADDRESS`
+- `PROCEEDS_RECIPIENT`
+- final IPFS URIs for `CONTRACT_URI`, `ASSET_DOCUMENT_URI`, and `POLICY_URI`
 
 ## 3. Build and Test Locally
 
@@ -75,5 +78,6 @@ These values should be recorded in the coursework report and repository README.
 2. Approve `PrimaryIssuancePool` to spend the investor's settlement token.
 3. Purchase `SVT`.
 4. Approve `SteamRevenueToken` to pull the settlement token from the issuer account.
-5. Call `depositRevenue(amount, periodLabel, distributionMemo, reportURI, reportHash)`.
-6. Verify `distributionAt(0)` and `claimRevenue()` in the block explorer or wallet interface.
+5. Call `depositRevenue(amount, periodLabel, distributionMemo, reportURI, reportHash)` with a unique period label.
+6. If you want to demonstrate a scheduled redemption window, configure `setMinimumBuybackNoticePeriod(...)` and `setBuybackWindow(...)` before activating buyback.
+7. Verify `distributionAt(0)` and `claimRevenue()` in the block explorer or wallet interface.
