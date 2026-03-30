@@ -222,6 +222,12 @@ mechanism. This should be described carefully:
   - explicit price per token in stablecoin smallest units,
   - proceeds routed to the issuer or SPV treasury,
   - exact-payment and exact-token purchase paths.
+- `SteamRevenueAnalytics.sol`
+  - read-only inventory and lifecycle inspection,
+  - treasury / sale-pool / circulating supply views,
+  - claim-liquidity and buyback-liquidity coverage views,
+  - current policy and operational-state views,
+  - pool-level summary views for sale metrics and inventory.
 - `MockStablecoin.sol`
   - optional local testing asset retained for non-submission validation only.
 

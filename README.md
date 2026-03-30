@@ -75,6 +75,8 @@ product rules to investors.
   value-support extensions.
 - `contracts/PrimaryIssuancePool.sol`: primary-sale contract for selling `SVT`
   against a settlement token.
+- `contracts/analytics/SteamRevenueAnalytics.sol`: dedicated read-only
+  analytics layer for inventory, coverage, policy, and pool state.
 - `contracts/mocks/MockStablecoin.sol`: optional local testing token, not the
   default Sepolia demonstration path.
 
@@ -113,9 +115,10 @@ The recommended submission path is `Remix + MetaMask + Sepolia`.
 
 1. Deploy `SteamRevenueToken` as the ERC-20 product token.
 2. Deploy `PrimaryIssuancePool` and move a treasury tranche into the sale pool.
-3. Use an existing testnet ERC-20 such as Sepolia USDC as the settlement token.
-4. Execute `purchase(...)`, then `depositRevenue(...)` or `depositGrossRevenue(...)`.
-5. Call `claimRevenue()` from the holder wallet.
+3. Optionally deploy `SteamRevenueAnalytics` for read-only system inspection.
+4. Use an existing testnet ERC-20 such as Sepolia USDC as the settlement token.
+5. Execute `purchase(...)`, then `depositRevenue(...)` or `depositGrossRevenue(...)`.
+6. Call `claimRevenue()` from the holder wallet.
 
 If desired, the optional buyback flow can be demonstrated separately, but it is
 not required to explain the main tokenisation rationale.
@@ -131,6 +134,8 @@ not required to explain the main tokenisation rationale.
 
 ## Where The Detail Lives
 
+- `docs/architecture.md`: contract responsibilities, cash-flow paths, inventory
+  states, reserve isolation, and trust boundaries.
 - `docs/product-spec.md`: full product design, tokenomics, risks, and lifecycle.
 - `docs/remix-deployment.md`: detailed Remix deployment and demo steps.
 - `docs/foundry-deployment.md`: supplementary Foundry workflow.
@@ -144,4 +149,5 @@ not required to explain the main tokenisation rationale.
 - `forge build` passes.
 - `forge test -vv` passes.
 - The test suite covers ERC-20 behaviour, sale flow, revenue claims, buyback
-  reserve isolation, treasury migration, and fixed-supply financing logic.
+  reserve isolation, treasury migration, analytics coverage, and fixed-supply
+  financing logic.

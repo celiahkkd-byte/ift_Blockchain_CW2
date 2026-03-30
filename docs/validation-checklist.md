@@ -51,6 +51,14 @@ demonstrated:
 - `pause()` and `unpause()`: transfers stop during emergencies and resume
   afterwards.
 
+If the optional analytics layer is deployed, also confirm that:
+
+- treasury inventory, sale-pool inventory, and circulating supply match the
+  current lifecycle stage,
+- claim-liquidity coverage and buyback-liquidity coverage reflect the expected
+  funding position,
+- pool-state views match the observed primary-sale configuration.
+
 ## 3. Build and Test Checks
 
 Local validation commands:

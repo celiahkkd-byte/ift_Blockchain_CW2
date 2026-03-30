@@ -60,6 +60,21 @@ Constructor inputs:
 - `initialProceedsRecipient`: SPV treasury wallet
 - `initialPricePerToken`: `2500000`
 
+### 4A. Optional: Deploy `SteamRevenueAnalytics`
+
+If you want a cleaner read-only inspection layer for the demonstration, deploy:
+
+- `SteamRevenueAnalytics(tokenAddress, primaryIssuancePoolAddress)`
+
+This contract is optional, but it provides useful summary views for:
+
+- treasury inventory,
+- sale-pool inventory,
+- circulating supply,
+- claim-liquidity coverage,
+- buyback-liquidity coverage,
+- and pool state.
+
 ### 5. Optional: Configure a Revenue Split Policy
 
 If you want the token contract itself to apply a configurable gross-revenue
