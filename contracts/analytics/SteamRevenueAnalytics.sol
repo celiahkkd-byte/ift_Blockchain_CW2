@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import {BuybackVault} from "../BuybackVault.sol";
 import {PrimaryIssuancePool} from "../PrimaryIssuancePool.sol";
+import {RevenueDistributor} from "../RevenueDistributor.sol";
 import {SteamRevenueToken} from "../SteamRevenueToken.sol";
 
 contract SteamRevenueAnalytics {
@@ -9,15 +11,29 @@ contract SteamRevenueAnalytics {
 
     SteamRevenueToken private immutable TOKEN;
     PrimaryIssuancePool private immutable PRIMARY_SALE_POOL;
+    RevenueDistributor private immutable REVENUE_DISTRIBUTOR;
+    BuybackVault private immutable BUYBACK_VAULT;
 
-    constructor(address tokenAddress, address primarySalePoolAddress) {
+    constructor(
+        address tokenAddress,
+        address primarySalePoolAddress,
+        address revenueDistributorAddress,
+        address buybackVaultAddress
+    ) {
         require(tokenAddress != address(0), "token=0");
         require(primarySalePoolAddress != address(0), "pool=0");
+        require(revenueDistributorAddress != address(0), "distributor=0");
+        require(buybackVaultAddress != address(0), "vault=0");
 
         TOKEN = SteamRevenueToken(tokenAddress);
         PRIMARY_SALE_POOL = PrimaryIssuancePool(primarySalePoolAddress);
+        REVENUE_DISTRIBUTOR = RevenueDistributor(revenueDistributorAddress);
+        BUYBACK_VAULT = BuybackVault(buybackVaultAddress);
 
         require(address(PRIMARY_SALE_POOL.saleToken()) == tokenAddress, "pool/token mismatch");
+        require(address(REVENUE_DISTRIBUTOR.productToken()) == tokenAddress, "distributor/token mismatch");
+        require(address(REVENUE_DISTRIBUTOR.primarySalePool()) == primarySalePoolAddress, "distributor/pool mismatch");
+        require(address(BUYBACK_VAULT.productToken()) == tokenAddress, "vault/token mismatch");
     }
 
     function token() external view returns (SteamRevenueToken) {
@@ -26,6 +42,14 @@ contract SteamRevenueAnalytics {
 
     function primarySalePool() external view returns (PrimaryIssuancePool) {
         return PRIMARY_SALE_POOL;
+    }
+
+    function revenueDistributor() external view returns (RevenueDistributor) {
+        return REVENUE_DISTRIBUTOR;
+    }
+
+    function buybackVault() external view returns (BuybackVault) {
+        return BUYBACK_VAULT;
     }
 
     function treasuryInventory() public view returns (uint256) {
@@ -47,13 +71,13 @@ contract SteamRevenueAnalytics {
         return totalSupply_ - inventorySupply;
     }
 
-    function totalClaimableRevenue() public view returns (uint256) {
-        return TOKEN.unclaimedRevenueBalance();
+    function burnedSupply() public view returns (uint256) {
+        return TOKEN.maxSupply() - TOKEN.totalSupply();
     }
 
     function claimLiquidityShortfall() public view returns (uint256) {
-        uint256 claimableRevenue = totalClaimableRevenue();
-        uint256 availableClaimsLiquidity = TOKEN.payoutTokenAvailableForClaims();
+        uint256 claimableRevenue = REVENUE_DISTRIBUTOR.unclaimedRevenueBalance();
+        uint256 availableClaimsLiquidity = REVENUE_DISTRIBUTOR.payoutTokenAvailableForClaims();
 
         if (availableClaimsLiquidity >= claimableRevenue) {
             return 0;
@@ -63,22 +87,24 @@ contract SteamRevenueAnalytics {
     }
 
     function claimLiquidityCoverageBps() public view returns (uint256) {
-        return _coverageBps(TOKEN.payoutTokenAvailableForClaims(), totalClaimableRevenue());
+        return _coverageBps(
+            REVENUE_DISTRIBUTOR.payoutTokenAvailableForClaims(), REVENUE_DISTRIBUTOR.unclaimedRevenueBalance()
+        );
     }
 
     function buybackReserveShortfall() public view returns (uint256) {
-        uint256 reserveBalance = TOKEN.buybackReserveBalance();
-        uint256 actualPayoutBalance = TOKEN.payoutTokenBalance();
+        uint256 reserveBalance = BUYBACK_VAULT.buybackReserveBalance();
+        uint256 actualSettlementBalance = BUYBACK_VAULT.settlementTokenBalance();
 
-        if (actualPayoutBalance >= reserveBalance) {
+        if (actualSettlementBalance >= reserveBalance) {
             return 0;
         }
 
-        return reserveBalance - actualPayoutBalance;
+        return reserveBalance - actualSettlementBalance;
     }
 
     function buybackLiquidityCoverageBps() public view returns (uint256) {
-        return _coverageBps(TOKEN.payoutTokenBalance(), TOKEN.buybackReserveBalance());
+        return _coverageBps(BUYBACK_VAULT.settlementTokenBalance(), BUYBACK_VAULT.buybackReserveBalance());
     }
 
     function inventoryState()
@@ -86,12 +112,16 @@ contract SteamRevenueAnalytics {
         view
         returns (
             uint256 totalSupply_,
+            uint256 maxSupply_,
+            uint256 burnedSupply_,
             uint256 treasuryInventory_,
             uint256 salePoolInventory_,
             uint256 circulatingSupply_
         )
     {
         totalSupply_ = TOKEN.totalSupply();
+        maxSupply_ = TOKEN.maxSupply();
+        burnedSupply_ = burnedSupply();
         treasuryInventory_ = treasuryInventory();
         salePoolInventory_ = salePoolInventory();
         circulatingSupply_ = circulatingSupply();
@@ -105,14 +135,18 @@ contract SteamRevenueAnalytics {
             uint256 totalRevenueClaimed_,
             uint256 totalClaimableRevenue_,
             uint256 payoutTokenAvailableForClaims_,
+            uint256 eligibleSupply_,
+            uint256 excludedSecondaryMarketInventory_,
             uint256 claimLiquidityCoverageBps_,
             uint256 claimLiquidityShortfall_
         )
     {
-        totalRevenueDeposited_ = TOKEN.totalRevenueDeposited();
-        totalRevenueClaimed_ = TOKEN.totalRevenueClaimed();
-        totalClaimableRevenue_ = totalClaimableRevenue();
-        payoutTokenAvailableForClaims_ = TOKEN.payoutTokenAvailableForClaims();
+        totalRevenueDeposited_ = REVENUE_DISTRIBUTOR.totalRevenueDeposited();
+        totalRevenueClaimed_ = REVENUE_DISTRIBUTOR.totalRevenueClaimed();
+        totalClaimableRevenue_ = REVENUE_DISTRIBUTOR.unclaimedRevenueBalance();
+        payoutTokenAvailableForClaims_ = REVENUE_DISTRIBUTOR.payoutTokenAvailableForClaims();
+        eligibleSupply_ = REVENUE_DISTRIBUTOR.claimableSupply();
+        excludedSecondaryMarketInventory_ = REVENUE_DISTRIBUTOR.excludedVenueInventory();
         claimLiquidityCoverageBps_ = claimLiquidityCoverageBps();
         claimLiquidityShortfall_ = claimLiquidityShortfall();
     }
@@ -125,16 +159,18 @@ contract SteamRevenueAnalytics {
             bool buybackWindowOpen_,
             uint256 buybackPricePerToken_,
             uint256 buybackReserveBalance_,
-            uint256 actualPayoutTokenBalance_,
+            uint256 actualSettlementTokenBalance_,
+            uint256 minimumBuybackNoticePeriod_,
             uint256 buybackLiquidityCoverageBps_,
             uint256 buybackReserveShortfall_
         )
     {
-        buybackActive_ = TOKEN.buybackActive();
-        buybackWindowOpen_ = TOKEN.isBuybackWindowOpen();
-        buybackPricePerToken_ = TOKEN.buybackPricePerToken();
-        buybackReserveBalance_ = TOKEN.buybackReserveBalance();
-        actualPayoutTokenBalance_ = TOKEN.payoutTokenBalance();
+        buybackActive_ = BUYBACK_VAULT.buybackActive();
+        buybackWindowOpen_ = BUYBACK_VAULT.isBuybackWindowOpen();
+        buybackPricePerToken_ = BUYBACK_VAULT.buybackPricePerToken();
+        buybackReserveBalance_ = BUYBACK_VAULT.buybackReserveBalance();
+        actualSettlementTokenBalance_ = BUYBACK_VAULT.settlementTokenBalance();
+        minimumBuybackNoticePeriod_ = BUYBACK_VAULT.minimumBuybackNoticePeriod();
         buybackLiquidityCoverageBps_ = buybackLiquidityCoverageBps();
         buybackReserveShortfall_ = buybackReserveShortfall();
     }
@@ -143,16 +179,20 @@ contract SteamRevenueAnalytics {
         external
         view
         returns (
+            string memory contractUri_,
+            string memory assetDocumentUri_,
+            string memory policyUri_,
             uint256 holderRevenueShareBps_,
             address residualRevenueRecipient_,
-            string memory policyUri_,
-            address referenceOracle_
+            address revenueOperator_
         )
     {
-        holderRevenueShareBps_ = TOKEN.holderRevenueShareBps();
-        residualRevenueRecipient_ = TOKEN.residualRevenueRecipient();
+        contractUri_ = TOKEN.contractURI();
+        assetDocumentUri_ = TOKEN.assetDocumentURI();
         policyUri_ = TOKEN.policyURI();
-        referenceOracle_ = TOKEN.referenceOracle();
+        holderRevenueShareBps_ = REVENUE_DISTRIBUTOR.holderRevenueShareBps();
+        residualRevenueRecipient_ = REVENUE_DISTRIBUTOR.residualRevenueRecipient();
+        revenueOperator_ = REVENUE_DISTRIBUTOR.revenueOperator();
     }
 
     function poolState()
@@ -179,16 +219,84 @@ contract SteamRevenueAnalytics {
         external
         view
         returns (
-            bool paused_,
+            bool tokenPaused_,
+            bool distributorPaused_,
+            bool buybackPaused_,
             uint256 distributionCount_,
             uint256 snapshotCount_,
-            uint256 minimumBuybackNoticePeriod_
+            address treasury_,
+            address distributor_,
+            address settlementTokenForClaims_,
+            address settlementTokenForBuyback_
         )
     {
-        paused_ = TOKEN.paused();
-        distributionCount_ = TOKEN.distributionCount();
-        snapshotCount_ = TOKEN.snapshotCount();
-        minimumBuybackNoticePeriod_ = TOKEN.minimumBuybackNoticePeriod();
+        tokenPaused_ = TOKEN.paused();
+        distributorPaused_ = REVENUE_DISTRIBUTOR.paused();
+        buybackPaused_ = BUYBACK_VAULT.paused();
+        distributionCount_ = REVENUE_DISTRIBUTOR.distributionCount();
+        snapshotCount_ = REVENUE_DISTRIBUTOR.snapshotCount();
+        treasury_ = TOKEN.treasury();
+        distributor_ = TOKEN.revenueDistributor();
+        settlementTokenForClaims_ = address(REVENUE_DISTRIBUTOR.settlementToken());
+        settlementTokenForBuyback_ = address(BUYBACK_VAULT.settlementToken());
+    }
+
+    function governanceState()
+        external
+        view
+        returns (
+            address metadataAdmin_,
+            address treasuryAdmin_,
+            address tokenPauseGuardian_,
+            address saleAdmin_,
+            address saleGuardian_,
+            address distributionAdmin_,
+            address secondaryMarketAdmin_,
+            address revenueOperator_,
+            address distributorGuardian_,
+            address buybackAdmin_,
+            address reserveManager_,
+            address buybackGuardian_
+        )
+    {
+        metadataAdmin_ = TOKEN.metadataAdmin();
+        treasuryAdmin_ = TOKEN.treasuryAdmin();
+        tokenPauseGuardian_ = TOKEN.pauseGuardian();
+        saleAdmin_ = PRIMARY_SALE_POOL.saleAdmin();
+        saleGuardian_ = PRIMARY_SALE_POOL.emergencyGuardian();
+        distributionAdmin_ = REVENUE_DISTRIBUTOR.distributionAdmin();
+        secondaryMarketAdmin_ = REVENUE_DISTRIBUTOR.secondaryMarketAdmin();
+        revenueOperator_ = REVENUE_DISTRIBUTOR.revenueOperator();
+        distributorGuardian_ = REVENUE_DISTRIBUTOR.emergencyGuardian();
+        buybackAdmin_ = BUYBACK_VAULT.buybackAdmin();
+        reserveManager_ = BUYBACK_VAULT.reserveManager();
+        buybackGuardian_ = BUYBACK_VAULT.emergencyGuardian();
+    }
+
+    function recoveryPolicyState()
+        external
+        view
+        returns (
+            uint256 tokenRecoveryDelay_,
+            uint256 saleRecoveryDelay_,
+            uint256 distributorRecoveryDelay_,
+            uint256 buybackRecoveryDelay_
+        )
+    {
+        tokenRecoveryDelay_ = TOKEN.recoveryDelay();
+        saleRecoveryDelay_ = PRIMARY_SALE_POOL.recoveryDelay();
+        distributorRecoveryDelay_ = REVENUE_DISTRIBUTOR.recoveryDelay();
+        buybackRecoveryDelay_ = BUYBACK_VAULT.recoveryDelay();
+    }
+
+    function governanceDelayState()
+        external
+        view
+        returns (uint256 tokenGovernanceDelay_, uint256 distributorGovernanceDelay_, uint256 buybackGovernanceDelay_)
+    {
+        tokenGovernanceDelay_ = TOKEN.governanceDelay();
+        distributorGovernanceDelay_ = REVENUE_DISTRIBUTOR.governanceDelay();
+        buybackGovernanceDelay_ = BUYBACK_VAULT.governanceDelay();
     }
 
     function _coverageBps(uint256 availableAmount, uint256 targetAmount) internal pure returns (uint256) {

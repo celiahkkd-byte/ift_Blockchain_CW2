@@ -1,8 +1,9 @@
 # System Architecture
 
-This document describes the current contract architecture, the main cash-flow
-paths, the token-inventory lifecycle, and the trust boundaries used in the
-`SVT` prototype.
+This document describes the current modular architecture of the `SVT` prototype.
+The design is intentionally split into representation, primary-market,
+distribution, buyback, and optional secondary-market layers so that each
+contract has a clearer operational boundary.
 
 ## 1. Architectural Intent
 
@@ -11,13 +12,11 @@ tokenised revenue-right system with:
 
 - a fixed-supply product token,
 - a separate primary-sale contract,
+- a separate revenue-distribution contract,
+- a separate buyback-reserve contract,
+- an optional secondary-market venue-management contract,
 - explicit treasury-inventory discipline,
-- on-chain revenue accounting and holder claims,
-- an optional funded buyback path,
-- and a separate read-only analytics layer for system inspection.
-
-The current architecture aims to remain stable for Remix and coursework
-demonstration while still reflecting professional system-design principles.
+- and a read-only analytics layer for lifecycle inspection.
 
 ## 2. Contract Responsibilities
 
@@ -25,205 +24,330 @@ demonstration while still reflecting professional system-design principles.
 
 Primary responsibilities:
 
-- ERC-20 token logic,
+- ERC-20 representation layer,
 - fixed-supply issuance,
 - treasury designation and treasury-inventory release,
-- revenue accounting and holder claims,
-- disclosure anchoring through URI fields,
-- optional buyback reserve accounting and redemption rules,
-- emergency pause and token burning.
+- queued treasury-address changes after inventory migration,
+- metadata and URI anchoring,
+- pause and burn,
+- treasury migration discipline,
+- timelocked unsupported-token recovery for non-core assets,
+- forwarding balance changes to the revenue-distribution layer.
 
-This contract still carries multiple responsibilities, but the boundaries are
-now made explicit in code, tests, and documentation.
+Not responsible for:
+
+- settlement-token custody,
+- revenue deposit or claims,
+- buyback reserve custody,
+- primary-sale pricing.
 
 ### `PrimaryIssuancePool`
 
 Primary responsibilities:
 
-- price-based primary sale,
-- payment collection in a settlement token,
-- routing proceeds to the issuer or treasury,
-- keeping sale inventory separate from investor-held balances.
+- sale-pool inventory custody,
+- token pricing,
+- purchase and purchase-exact logic,
+- routing primary-sale proceeds,
+- open / close sale controls.
+- timelocked unsupported-token recovery for non-core assets.
+
+### `RevenueDistributor`
+
+Primary responsibilities:
+
+- settlement-token custody for holder claims,
+- two-step token binding during the pre-live stage,
+- `depositRevenue(...)` and `depositGrossRevenue(...)`,
+- holder-share and residual-share accounting,
+- period uniqueness,
+- canonical period identifiers,
+- report URI / hash anchoring with explicit hash-algorithm tagging,
+- capped magnified per-share growth so signed transfer corrections and claims
+  stay within safe accounting bounds,
+- distribution snapshots and records,
+- holder claims,
+- excluding treasury and sale-pool inventory from claimable circulating supply,
+- optionally excluding supported secondary-market venue inventory from
+  claimable circulating supply when LP or pool addresses are intentionally
+  supported,
+- queued governance updates for holder-share and residual-recipient policy.
+- timelocked unsupported-token recovery for non-core assets.
+
+Only circulating investor-held inventory participates in revenue claims.
+Treasury inventory, sale-pool inventory, and any intentionally excluded
+secondary-market venue inventory are excluded from eligible distribution supply
+by design.
+
+### `BuybackVault`
+
+Primary responsibilities:
+
+- buyback-reserve custody,
+- reserve funding and withdrawal,
+- queued reserve-withdraw execution,
+- buyback price,
+- notice period,
+- buyback window,
+- redemption against reserve,
+- queued governance updates for price, notice period, and window changes,
+- timelocked unsupported-token recovery for non-core assets.
+
+### `SecondaryMarketManager`
+
+Primary responsibilities:
+
+- register supported on-chain secondary-market venues,
+- store venue configuration for AMM-style liquidity,
+- mark supported venue addresses as excluded from claimable supply,
+- expose a reference AMM configuration based on the settlement token and the
+  current buyback floor,
+- keep secondary-market policy separate from the token, distributor, and
+  buyback contracts.
 
 ### `SteamRevenueAnalytics`
 
 Primary responsibilities:
 
 - expose inventory-state views,
-- expose revenue-coverage and buyback-coverage views,
-- expose current policy and operational status,
-- expose pool state in one read-only layer.
+- expose revenue-coverage views,
+- expose buyback-coverage views,
+- expose policy and operational state,
+- expose sale-pool state in one read-only inspection layer.
 
-This contract does not move funds and does not change state. It exists to make
-the system easier to explain, inspect, and validate.
+This contract is an inspection and audit convenience layer. The core product
+does not depend on it to issue tokens, process claims, or execute buybacks.
+Because it aggregates multiple module reads, production front ends may prefer
+off-chain batching or Multicall3-style aggregation.
 
-## 3. Cash-Flow Paths
+## 3. Fund Flow
 
 ### Primary Issuance Path
 
-1. `SVT` is minted once to the treasury at deployment.
-2. A labelled tranche is moved from treasury inventory into
-   `PrimaryIssuancePool`.
-3. The investor pays the settlement token into the sale contract.
-4. The sale contract sends settlement-token proceeds to the proceeds recipient.
+1. `SVT` is minted once to treasury at deployment.
+2. Treasury releases a labelled tranche into `PrimaryIssuancePool`.
+3. An investor pays the settlement token into the sale contract.
+4. `PrimaryIssuancePool` routes proceeds to the proceeds recipient.
 5. The investor receives `SVT`.
 
 ### Revenue Distribution Path
 
-1. The issuer deposits holder-eligible revenue through `depositRevenue(...)`, or
-   deposits gross revenue through `depositGrossRevenue(...)`.
-2. Each formal distribution is linked to a period label plus disclosure
-   metadata.
-3. Holder claims are tracked pro rata through the revenue-accounting model.
-4. The holder later calls `claimRevenue()`.
+1. The owner proposes the distributor and the distributor contract accepts the
+   binding before the system goes live.
+2. The issuer or revenue operator transfers settlement tokens into
+   `RevenueDistributor`.
+3. Each formal period is linked to a unique label plus disclosure metadata.
+4. The first successful revenue deposit locks the distributor binding if it was
+   not already locked manually.
+5. `RevenueDistributor` allocates claims only across circulating investor-held
+   supply.
+6. Holders later call `claimRevenue()`.
 
 ### Buyback / Redemption Path
 
-1. The issuer optionally funds a buyback reserve in the settlement token.
-2. The issuer may configure a buyback price and buyback window.
-3. The buyback path can only be activated within the configured notice and
-   timing rules.
-4. A holder may call `redeemToBuyback(...)`.
-5. Redeemed `SVT` is burned and the holder receives the quoted settlement-token
-   amount.
+1. The issuer transfers settlement tokens into `BuybackVault`.
+2. The issuer configures a price, notice period, and optional window.
+3. A holder approves `BuybackVault` to burn `SVT`.
+4. The holder calls `redeemToBuyback(...)`.
+5. `BuybackVault` burns the token through `burnFrom(...)` and pays the quoted
+   settlement-token amount.
 
-## 4. Token Inventory States
+### Secondary-Market Path
 
-The fixed-supply design becomes clearer when inventory is described by state.
+1. The issuer may deploy `SecondaryMarketManager`.
+2. The distributor owner designates it as `secondaryMarketAdmin`.
+3. Supported AMM or venue contracts are registered through the manager.
+4. If a venue should not absorb claimable revenue, it is marked as excluded from
+   claimable supply.
+5. Trading then occurs through the supported external venue while the
+   distributor continues to reserve claims for circulating investor-held
+   balances only.
 
-### Treasury-Held Reserve Inventory
+## 4. Inventory States
 
-`SVT` that remains in treasury and has not yet been moved into the sale pool or
-circulation.
+### Treasury Inventory
+
+Unreleased fixed-supply inventory still held by treasury.
 
 Use:
 
 - future financing through staged release,
-- treasury-managed liquidity support,
-- issuer-held buffer inventory.
+- treasury-managed inventory policy,
+- reserve inventory not yet circulating.
 
 ### Sale-Pool Inventory
 
-`SVT` currently held by `PrimaryIssuancePool`.
+Inventory already moved into `PrimaryIssuancePool` but not yet sold.
 
 Use:
 
-- direct primary issuance,
-- visible non-circulating inventory,
-- explicit separation between treasury storage and sale-ready inventory.
+- visible primary-market inventory,
+- separation between treasury custody and sale-ready inventory,
+- non-circulating inventory that should not participate in revenue claims.
 
-### Circulating Investor-Held Inventory
+### Circulating Supply
 
-`SVT` held outside treasury and outside the primary-sale pool.
+Investor-held `SVT` outside treasury and outside the sale pool.
 
 Use:
 
-- investor exposure,
+- revenue claims,
 - transfers,
-- claims,
-- optional redemption.
+- secondary trading,
+- optional buyback redemption.
 
-### Burned / Redeemed Inventory
+If the issuer supports a dedicated AMM or LP venue, that venue can be marked as
+excluded from claimable supply so pool inventory does not trap claimable
+revenue.
 
-`SVT` that has been destroyed through `burn(...)`, `burnFrom(...)`, or
-`redeemToBuyback(...)`.
+### Burned Supply
+
+Supply removed through `burn(...)`, `burnFrom(...)`, or `redeemToBuyback(...)`.
 
 Effect:
 
 - `totalSupply` decreases,
-- this inventory no longer exists for future financing,
+- the burned amount no longer exists for future financing,
 - the fixed-supply narrative remains intact because no replacement mint path is
   introduced.
 
-## 5. Treasury Discipline
+## 5. Role Model
 
-The treasury address is not treated as a loose metadata field.
+### `owner`
 
-Current rule:
+Administrative role responsible for:
 
-- treasury rotation is allowed,
-- but the on-chain treasury reference can only be updated after the previous
-  treasury inventory has been fully migrated or exhausted.
+- contract-level configuration,
+- assigning delegated admins and emergency guardians,
+- treasury migration discipline,
+- distributor binding and lock decisions.
 
-This ensures that:
+### delegated admins and guardians
 
-- treasury identity and actual inventory holder do not diverge,
-- `releaseTreasuryInventory(...)` remains operationally meaningful,
-- inventory lifecycle is auditable and self-consistent.
+Operational authority can be delegated at the module level:
 
-## 6. Settlement-Token Segregation
+- `metadataAdmin` and `treasuryAdmin` on the token layer,
+- `saleAdmin` and `emergencyGuardian` on the sale layer,
+- `distributionAdmin`, `revenueOperator`, and `emergencyGuardian` on the
+  revenue layer,
+- `buybackAdmin`, `reserveManager`, and `emergencyGuardian` on the buyback
+  layer.
 
-The system now distinguishes between:
+This reduces day-to-day reliance on a single owner EOA while keeping a clear
+root-governance anchor.
 
-- holder-claim liquidity,
-- and funded buyback-reserve liquidity.
+Sensitive non-core asset recovery also follows a delayed queue-and-execute path
+rather than immediate owner withdrawal.
 
-Current implementation:
+### `treasury`
 
-- both balances still sit in the token contract at the custody level,
-- but holder claims are restricted to settlement-token liquidity that remains
-  after the funded buyback reserve is ring-fenced,
-- buyback coverage and claim coverage can be inspected separately through the
-  analytics layer.
+Operational inventory role responsible for:
 
-This is stronger than pure bookkeeping separation, but it is not yet full
-physical vault separation.
+- holding unreleased token inventory,
+- releasing labelled treasury tranches,
+- migrating treasury inventory before any treasury-reference update.
 
-## 7. Trust Boundaries
+### `revenueOperator`
+
+Operational reporting role responsible for:
+
+- depositing revenue,
+- linking distributions to disclosure artifacts,
+- executing recurring distribution operations without requiring the owner wallet
+  for every period.
+
+### holders
+
+Investor role responsible for:
+
+- holding and transferring `SVT`,
+- claiming revenue,
+- approving and using the optional buyback vault.
+
+## 6. Trust Boundaries
 
 ### SPV Issuer
 
 Trusted to:
 
-- define the product configuration,
-- deposit revenue,
+- structure the product,
+- control the treasury and sale path,
+- deposit revenue honestly,
 - maintain disclosure metadata,
-- manage optional buyback settings,
-- operate the treasury and proceeds path.
+- operate optional buyback support.
 
 ### Treasury Wallet
 
 Trusted to:
 
-- hold unsold inventory,
-- release labelled sale tranches,
-- receive treasury-directed flows where applicable.
+- hold unreleased inventory,
+- release tranches intentionally,
+- migrate inventory before treasury rotation.
 
-### Holders
+### Revenue Layer
 
-Can:
+The revenue contract is trusted to:
 
-- hold and transfer `SVT`,
-- claim revenue,
-- optionally redeem through the buyback path when active.
+- keep settlement-token claim liquidity,
+- prevent duplicate accounting periods,
+- treat treasury and sale-pool inventory as non-claimable.
 
-Do not directly control:
+It also supports an emergency pause path so deposits and claims can be halted if
+reporting, settlement, or accounting issues are detected.
 
-- day-to-day operating decisions,
-- off-chain cash generation,
-- or treasury management.
+### Buyback Layer
 
-### Off-Chain Reporting Layer
+The buyback contract is trusted to:
 
-Still necessary for:
+- keep reserve custody separate from claim liquidity,
+- respect the configured notice and window rules,
+- redeem only against funded reserves,
+- check both the reserve ledger and the actual settlement-token balance during
+  redemption.
 
-- evidencing the underlying commercial performance,
-- linking period disclosures to distributions,
-- explaining economic meaning beyond bare token balances.
+It also supports an emergency pause path so redemptions and reserve operations
+can be stopped if reserve integrity or settlement-token behavior becomes
+questionable.
 
-## 8. Lifecycle View
+## 7. Settlement-Token Assumptions
+
+The system is designed for standard ERC-20 settlement tokens. It now uses
+safe-transfer wrappers and exact-balance checks for inbound funding flows.
+
+Practical implication:
+
+- standard ERC-20 tokens and typical USDC-style settlement assets are the
+  intended target,
+- fee-on-transfer settlement tokens are intentionally rejected,
+- highly custom settlement tokens with blacklist, pause, or unusual admin
+  behaviors still create product-level operational risk.
+
+## 8. Physical Liquidity Separation
+
+The current architecture now implements physical, not merely accounting,
+separation:
+
+- holder-claim liquidity sits in `RevenueDistributor`,
+- buyback reserve liquidity sits in `BuybackVault`,
+- primary-sale payment flow sits in `PrimaryIssuancePool`,
+- token inventory sits in `SteamRevenueToken` balances.
+
+This separation prevents the earlier risk of claim liquidity and buyback reserve
+competing for the same settlement-token balance.
+
+## 9. Lifecycle View
 
 The intended lifecycle is:
 
-1. asset selection and economic abstraction,
+1. asset selection and value thesis,
 2. fixed-supply issuance,
-3. treasury inventory allocation,
+3. treasury-inventory allocation,
 4. primary sale,
 5. off-chain reporting,
-6. on-chain revenue deposit,
+6. on-chain revenue deposit and disclosure anchoring,
 7. holder claim,
 8. secondary transfer or OTC exit,
-9. optional buyback / redemption,
+9. optional funded buyback / redemption,
 10. optional supply retirement through burn.
 
 ## 9. Analytics Layer
@@ -235,29 +359,14 @@ It reports:
 - treasury inventory,
 - sale-pool inventory,
 - circulating supply,
+- burned supply,
 - claimable revenue,
 - claim-liquidity coverage,
 - buyback-liquidity coverage,
-- reserve shortfall,
 - current policy configuration,
 - current pool state,
 - and selected operational indicators.
 
 This layer is deliberately non-custodial and non-privileged. It exists to make
-the product easier to inspect in Remix, explain in the report, and test as a
-financial lifecycle prototype.
-
-## 10. Professionalisation Roadmap
-
-If the system were pushed further toward a production-style architecture, the
-next structural upgrade would be:
-
-- `SteamRevenueToken`: token, treasury discipline, metadata, pause, burn,
-- `RevenueDistributor`: revenue deposits, snapshots, claims, reporting records,
-- `BuybackVault`: reserve funding, notice rules, windows, redemption,
-- `PrimaryIssuancePool`: sale, pricing, proceeds routing,
-- `SteamRevenueAnalytics`: read-only aggregate inspection.
-
-The current version stops short of this full split in order to preserve a stable
-coursework deployment path, but the architecture now documents the intended
-module boundaries clearly.
+the product easier to inspect in Remix, explain in the report, and validate as a
+structured tokenisation prototype.

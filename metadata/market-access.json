@@ -1,0 +1,34 @@
+{
+  "document_type": "secondary_market_access_policy",
+  "project": "Steam Revenue Tokenisation",
+  "issuer_role": "SPV issuer",
+  "token_symbol": "SVT",
+  "network": "Ethereum Sepolia",
+  "summary": "Secondary-market access for SVT is designed as a layered structure: direct ERC-20 transferability, venue-supported trading, and an optional funded buyback path.",
+  "secondary_market_layers": [
+    "Peer-to-peer or OTC transfer between counterparties",
+    "Optional external venue support, including AMM venues such as Uniswap v3",
+    "Optional funded buyback / redemption through BuybackVault"
+  ],
+  "amm_policy": {
+    "recommended_fee_tier_bps": 3000,
+    "paired_asset": "existing settlement token",
+    "pool_inventory_policy": "Any supported AMM or LP venue holding SVT should be registered as an excluded secondary-market venue so LP inventory does not absorb claimable revenue.",
+    "reference_range_policy": "If a funded buyback floor exists, the illustrative AMM range may be framed around the reference buyback price rather than as a full-range pool."
+  },
+  "claim_policy": {
+    "historical_claims": "Previously accrued revenue claims remain with the pre-transfer holder under the magnified-correction accounting model.",
+    "future_claims": "Future claims follow the current eligible circulating holder set.",
+    "excluded_inventory": [
+      "treasury inventory",
+      "sale-pool inventory",
+      "registered secondary-market venue inventory"
+    ]
+  },
+  "market_risk_notice": "Transferability can improve market access, but it does not guarantee deep secondary-market liquidity or stable pricing.",
+  "update_required_fields": [
+    "network",
+    "final venue addresses if any are supported",
+    "final linked policy/report/document URIs"
+  ]
+}

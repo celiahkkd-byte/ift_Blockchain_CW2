@@ -6,10 +6,11 @@
   "issuer_role": "SPV issuer",
   "treasury_role": "Treasury wallet holding initial inventory, supporting liquidity actions, and receiving treasury-directed flows where applicable.",
   "distribution_policy": {
-    "holder_distribution_path": "Revenue may be deposited directly for holders through depositRevenue(...) or allocated from gross revenue through depositGrossRevenue(...).",
+    "holder_distribution_path": "Revenue is deposited into RevenueDistributor through depositRevenue(...) or allocated from gross revenue through depositGrossRevenue(...).",
     "period_rule": "Each formal accounting period label should be used once in the on-chain distribution history.",
     "supporting_report_requirement": "Each formal distribution should include a report URI, a report hash, or both.",
-    "snapshot_rule": "Each formal distribution should also create an on-chain distribution snapshot for audit and explanation purposes."
+    "snapshot_rule": "Each formal distribution should also create an on-chain distribution snapshot for audit and explanation purposes.",
+    "eligibility_rule": "Only circulating investor-held SVT participates in revenue claims; treasury inventory, sale-pool inventory, and any intentionally excluded secondary-market venue inventory are excluded."
   },
   "financing_policy": {
     "supply_rule": "SVT is designed as a fixed-supply token without an open-ended post-launch mint path.",
@@ -19,15 +20,16 @@
   },
   "market_infrastructure_policy": {
     "dex_rule": "DEX or OTC trading should be treated as external market infrastructure built on ERC-20 compatibility rather than as router logic hard-coded into the token contract.",
-    "oracle_rule": "A reference oracle may be disclosed or configured, but core revenue accounting should not depend on oracle input.",
+    "venue_management_rule": "If a supported AMM or LP venue is used, SecondaryMarketManager may register that venue and mark it as excluded from claimable supply so pool inventory does not absorb revenue claims.",
+    "amm_reference_rule": "If a funded buyback price exists, SecondaryMarketManager may publish a reference AMM band around the buyback floor for explanation and venue support.",
     "governance_rule": "Production ownership may be transferred to a multisig controller through the existing ownership-transfer process."
   },
   "buyback_policy": {
     "type": "Optional funded redemption facility",
     "activation_rule": "The buyback path only operates when activated by the SPV issuer.",
-    "pricing_rule": "The buyback price is set on-chain through buybackPricePerToken.",
+    "pricing_rule": "The buyback price is set on-chain through BuybackVault.buybackPricePerToken.",
     "notice_rule": "A buyback window should respect the configured minimum buyback notice period before it becomes active.",
-    "reserve_rule": "Redemption depends on a prefunded settlement-token reserve.",
+    "reserve_rule": "Redemption depends on a prefunded settlement-token reserve held in BuybackVault, not in the revenue-distribution contract.",
     "window_rule": "The SPV issuer may define a buyback window to limit redemption to a specified time period."
   },
   "disclaimer": "This policy metadata is a coursework disclosure template. It does not by itself create legal rights beyond the product design and off-chain documentation.",

@@ -18,7 +18,8 @@
   "token_rights": [
     "Pro-rata claim on eligible stablecoin revenue distributions",
     "Transferable ERC-20 position representing pooled exposure",
-    "Potential secondary transfer or sale where liquidity exists"
+    "Potential secondary transfer or sale where liquidity exists",
+    "Optional access to a funded buyback or redemption path if activated by the issuer"
   ],
   "cash_flow_waterfall": [
     "Gross steam revenue",
@@ -26,7 +27,7 @@
     "Maintenance and site expenses",
     "Eligible net cash flow deposited on-chain"
   ],
-  "distribution_basis": "Stablecoin distributions are deposited by the operator and allocated pro rata to token balances according to the on-chain accounting mechanism.",
+  "distribution_basis": "Settlement-token distributions are deposited into RevenueDistributor and allocated pro rata to circulating investor-held token balances according to the on-chain accounting mechanism.",
   "risk_factors": [
     "Customer concentration risk",
     "Operational downtime risk",

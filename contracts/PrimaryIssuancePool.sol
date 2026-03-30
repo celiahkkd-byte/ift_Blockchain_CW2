@@ -4,8 +4,12 @@ pragma solidity ^0.8.24;
 import {IERC20} from "./interfaces/IERC20.sol";
 import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
+import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
-contract PrimaryIssuancePool is Owned, ReentrancyGuard {
+contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
+    using SafeTransferLib for IERC20;
+
     IERC20 private immutable SALE_TOKEN;
     IERC20 private immutable PAYMENT_TOKEN;
     uint256 private immutable SALE_TOKEN_UNIT;
@@ -15,14 +19,16 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard {
     bool public saleClosed;
     uint256 public totalPaymentsCollected;
     uint256 public totalTokensSold;
+    address public saleAdmin;
+    address public emergencyGuardian;
 
     event ProceedsRecipientUpdated(address indexed previousRecipient, address indexed newRecipient);
     event PriceUpdated(uint256 previousPrice, uint256 newPrice);
     event SaleStatusUpdated(bool saleClosed);
+    event SaleAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
+    event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event TokensPurchased(address indexed buyer, address indexed recipient, uint256 paymentAmount, uint256 tokenAmount);
     event UnsoldInventoryWithdrawn(address indexed recipient, uint256 amount);
-    event UnsupportedTokenRecovered(address indexed token, address indexed recipient, uint256 amount);
-
     constructor(
         address initialOwner,
         address saleTokenAddress,
@@ -66,6 +72,16 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard {
         return _ceilDiv(tokenAmount * pricePerToken, SALE_TOKEN_UNIT);
     }
 
+    function setSaleAdmin(address newAdmin) external onlyOwner {
+        emit SaleAdminUpdated(saleAdmin, newAdmin);
+        saleAdmin = newAdmin;
+    }
+
+    function setEmergencyGuardian(address newGuardian) external onlyOwner {
+        emit EmergencyGuardianUpdated(emergencyGuardian, newGuardian);
+        emergencyGuardian = newGuardian;
+    }
+
     function remainingInventory() external view returns (uint256) {
         return SALE_TOKEN.balanceOf(address(this));
     }
@@ -90,19 +106,30 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard {
         _processPurchase(msg.sender, recipient, paymentAmount, tokenAmount);
     }
 
-    function setProceedsRecipient(address newRecipient) external onlyOwner {
+    function setProceedsRecipient(address newRecipient) external {
+        require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
         require(newRecipient != address(0), "recipient=0");
         emit ProceedsRecipientUpdated(proceedsRecipient, newRecipient);
         proceedsRecipient = newRecipient;
     }
 
-    function setPricePerToken(uint256 newPricePerToken) external onlyOwner {
+    function setPricePerToken(uint256 newPricePerToken) external {
+        require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
         require(newPricePerToken > 0, "price=0");
         emit PriceUpdated(pricePerToken, newPricePerToken);
         pricePerToken = newPricePerToken;
     }
 
-    function setSaleClosed(bool closed) external onlyOwner {
+    function setSaleClosed(bool closed) external {
+        if (closed) {
+            require(
+                msg.sender == owner || msg.sender == saleAdmin || msg.sender == emergencyGuardian,
+                "owner/admin/guardian only"
+            );
+        } else {
+            require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
+        }
+
         saleClosed = closed;
         emit SaleStatusUpdated(closed);
     }
@@ -110,27 +137,40 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard {
     function withdrawUnsoldInventory(address recipient, uint256 amount) external onlyOwner {
         require(recipient != address(0), "recipient=0");
         require(amount > 0, "amount=0");
-        require(SALE_TOKEN.transfer(recipient, amount), "transfer failed");
+        SALE_TOKEN.safeTransfer(recipient, amount);
 
         emit UnsoldInventoryWithdrawn(recipient, amount);
     }
 
-    function recoverUnsupportedToken(address tokenAddress, address recipient, uint256 amount) external onlyOwner {
-        require(tokenAddress != address(0), "token=0");
+    function setRecoveryDelay(uint256 newDelay) external onlyOwner {
+        _setRecoveryDelay(newDelay);
+    }
+
+    function queueUnsupportedTokenRecovery(address tokenAddress, address recipient, uint256 amount) external onlyOwner {
         require(tokenAddress != address(SALE_TOKEN), "protected token");
         require(tokenAddress != address(PAYMENT_TOKEN), "protected token");
-        require(recipient != address(0), "recipient=0");
-        require(IERC20(tokenAddress).transfer(recipient, amount), "transfer failed");
+        _queueRecovery(tokenAddress, recipient, amount);
+    }
 
-        emit UnsupportedTokenRecovered(tokenAddress, recipient, amount);
+    function cancelUnsupportedTokenRecovery() external onlyOwner {
+        _cancelRecovery();
+    }
+
+    function executeUnsupportedTokenRecovery() external onlyOwner {
+        (address tokenAddress, address recipient, uint256 amount) = _consumeRecovery();
+        IERC20(tokenAddress).safeTransfer(recipient, amount);
     }
 
     function _processPurchase(address buyer, address recipient, uint256 paymentAmount, uint256 tokenAmount) internal {
         require(!saleClosed, "sale closed");
         require(recipient != address(0), "recipient=0");
         require(SALE_TOKEN.balanceOf(address(this)) >= tokenAmount, "insufficient inventory");
-        require(PAYMENT_TOKEN.transferFrom(buyer, proceedsRecipient, paymentAmount), "payment failed");
-        require(SALE_TOKEN.transfer(recipient, tokenAmount), "token transfer failed");
+        uint256 paymentBalanceBefore = PAYMENT_TOKEN.balanceOf(address(this));
+        PAYMENT_TOKEN.safeTransferFrom(buyer, address(this), paymentAmount);
+        uint256 paymentBalanceAfter = PAYMENT_TOKEN.balanceOf(address(this));
+        require(paymentBalanceAfter - paymentBalanceBefore == paymentAmount, "unsupported payment token");
+        PAYMENT_TOKEN.safeTransfer(proceedsRecipient, paymentAmount);
+        SALE_TOKEN.safeTransfer(recipient, tokenAmount);
 
         totalPaymentsCollected += paymentAmount;
         totalTokensSold += tokenAmount;
