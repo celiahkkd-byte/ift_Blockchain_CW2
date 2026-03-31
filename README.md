@@ -24,8 +24,12 @@ contract.
 - `PrimaryIssuancePool`: primary-market sale layer.
 - `RevenueDistributor`: revenue deposit, disclosure, and claim layer.
 - `BuybackVault`: optional funded redemption layer.
-- `SecondaryMarketManager`: optional secondary-market venue and AMM-policy
+- `SecondaryMarketManager`: secondary-market venue governance and AMM-policy
   layer.
+- `SecondaryTradingVenue`: deployable secondary-market execution venue for
+  escrowed peer-to-peer listings settled in the chosen ERC-20 asset.
+- `SystemEmergencyController`: optional coordinated emergency layer for
+  market, cash-flow, settlement-token, and full-stop incident postures.
 - `SteamRevenueAnalytics`: optional read-only inspection layer.
 
 ## Why This Is an FT
@@ -90,6 +94,9 @@ Within the on-chain system:
 - Buyback reserves held in a separate `BuybackVault`, not mixed with claim
   liquidity.
 - Revenue and buyback modules both support emergency pause controls.
+- A dedicated `SystemEmergencyController` can coordinate venue closure, sale
+  closure, distributor pause, buyback pause, and full-stop posture from a
+  single emergency authority.
 - Sensitive distribution and buyback policy changes are queued behind a
   governance delay before execution.
 - Treasury-address changes and reserve withdrawals are also delayed through
@@ -113,6 +120,9 @@ Within the on-chain system:
   auto-locked by the first formal revenue deposit.
 - Unsupported third-party token recovery uses a queued, delayed governance flow
   rather than immediate owner extraction.
+- The settlement token is assumed to be a standard ERC-20 with stable transfer
+  semantics. Fee-on-transfer, rebasing, blacklist-controlled, or unexpectedly
+  paused settlement tokens should be treated as unsupported for production use.
 - Pause, burn, metadata, and treasury migration discipline kept in the token
   layer.
 
@@ -139,20 +149,30 @@ of operating performance, sentiment, and market conditions.
 Tokenisation improves transferability and potential market access, but it does
 not by itself guarantee deep secondary-market liquidity.
 
-Secondary-market access is intentionally kept AMM-agnostic at the contract
-layer. In a fuller deployment, liquidity would be supported through external
-venues such as Uniswap v3, OTC counterparties, or other market-making
-arrangements rather than through hard-coded AMM logic in the core product
-contracts.
+Secondary-market access is intentionally split into two parts:
+
+- `SecondaryTradingVenue` provides a deployable escrow-and-purchase execution
+  venue for secondary trades inside the project repository.
+- `SecondaryMarketManager` records supported venues, publishes AMM reference
+  parameters, and marks venue inventory as excluded from claimable supply.
+
+This means the project now supports both a primary market and a deployable
+secondary market without forcing hard-coded Uniswap router logic into the core
+token, distribution, or buyback contracts.
 
 The magnified-correction revenue model means accrued historical claims remain
 with the seller after a post-distribution transfer. If an issuer later supports
 an AMM venue, the pool address can be registered as an excluded
 secondary-market venue so pool inventory stays outside eligible claim supply.
 
-An optional deployable `SecondaryMarketManager` can record venue parameters,
-mark supported AMM venues as excluded from claimable supply, and publish a
-reference AMM configuration based on the buyback floor and settlement token.
+The current repo therefore supports two secondary-market paths:
+
+- a deployable on-chain listing venue through `SecondaryTradingVenue`, and
+- optional external venue support, including AMM policies for Uniswap v3 or
+  other supported venues through `SecondaryMarketManager`.
+
+If a supported AMM or LP venue is used, the pool address can be registered as
+claim-excluded so venue-held inventory does not absorb holder distributions.
 
 The optional buyback path is an auxiliary value-support extension rather than
 the core source of token value. The main economic logic remains revenue
@@ -180,18 +200,26 @@ The recommended submission path is `Remix + MetaMask + Sepolia`.
 2. Deploy `PrimaryIssuancePool`.
 3. Deploy `RevenueDistributor`.
 4. Deploy `BuybackVault`.
-5. Optionally deploy `SecondaryMarketManager`.
-6. Optionally deploy `SteamRevenueAnalytics`.
-7. Bind the token to the distributor through
+5. Deploy `SecondaryTradingVenue`.
+6. Deploy `SystemEmergencyController`.
+7. Optionally deploy `SecondaryMarketManager`.
+8. Optionally deploy `SteamRevenueAnalytics`.
+9. Bind the token to the distributor through
    `proposeRevenueDistributor(...) -> acceptTokenBinding()`.
-8. Optionally connect `SecondaryMarketManager` as the distributor's
-   `secondaryMarketAdmin` and register supported AMM venues.
-9. Optionally call `lockRevenueDistributor()` once the binding has been checked.
-10. Release a treasury tranche into `PrimaryIssuancePool`.
-11. Execute an investor purchase.
-12. Deposit revenue with disclosure metadata through `RevenueDistributor`.
-13. Claim revenue from the holder wallet.
-14. Optionally fund `BuybackVault`, open a buyback window, and redeem part of a
+10. Assign `SystemEmergencyController` as the token pause guardian and the
+    emergency guardian on the sale, distributor, buyback, and secondary-venue
+    layers.
+11. Connect `SecondaryMarketManager` as the distributor's `secondaryMarketAdmin`
+   and register the deployed `SecondaryTradingVenue` as an excluded orderbook
+   venue.
+12. Optionally call `lockRevenueDistributor()` once the binding has been checked.
+13. Release a treasury tranche into `PrimaryIssuancePool`.
+14. Execute an investor purchase.
+15. List part of the purchased position in `SecondaryTradingVenue`.
+16. Execute a secondary-market purchase from another wallet.
+17. Deposit revenue with disclosure metadata through `RevenueDistributor`.
+18. Claim revenue from holder wallets.
+19. Optionally fund `BuybackVault`, open a buyback window, and redeem part of a
     holder position.
 
 For classroom or Sepolia demonstrations, the repo uses the minimum supported
@@ -209,19 +237,23 @@ first, wait the configured governance delay if non-zero, and then execute it.
 - Primary sale contract address: `[to be inserted after deployment]`
 - Revenue distributor contract address: `[to be inserted after deployment]`
 - Buyback vault contract address: `[to be inserted after deployment]`
+- Secondary trading venue contract address: `[to be inserted after deployment]`
 - Secondary market manager contract address: `[optional, to be inserted after deployment]`
 - Analytics contract address: `[optional, to be inserted after deployment]`
 - Settlement token used in demo: `Sepolia USDC` or another existing Sepolia
   ERC-20 used consistently in the submission
-- Demo flow: `deploy -> fund sale pool -> purchase -> deposit revenue -> claim -> optional buyback`
+- Demo flow: `deploy -> fund sale pool -> purchase -> secondary listing -> secondary purchase -> deposit revenue -> claim -> optional buyback`
 
 ## Where the Detail Lives
 
 - `docs/architecture.md`: contract responsibilities, fund flows, inventory
   states, trust boundaries, and lifecycle logic.
 - `docs/product-spec.md`: full product design, tokenomics, risks, and lifecycle.
-- `docs/secondary-market.md`: venue design, AMM policy, buyback-floor
-  interpretation, and secondary-market lifecycle.
+- `docs/secondary-market.md`: execution venue design, AMM policy,
+  claim-exclusion logic, buyback-floor interpretation, and secondary-market
+  lifecycle.
+- `docs/emergency-matrix.md`: coordinated emergency postures and how they map
+  to each module.
 - `docs/remix-deployment.md`: detailed Remix deployment and demo steps.
 - `docs/foundry-deployment.md`: supplementary Foundry workflow.
 - `docs/validation-checklist.md`: self-review checklist for build, test, and
@@ -249,8 +281,12 @@ checks:
   redemption, reserve-insufficiency behaviour, and timelocked buyback updates.
 - `test/SecondaryMarketManager.t.sol`: venue registration, claim-exclusion
   routing, and AMM reference-band logic.
+- `test/SecondaryTradingVenue.t.sol`: escrow listings, secondary purchases,
+  market-closure behaviour, inventory return, and venue recovery constraints.
+- `test/SystemEmergencyController.t.sol`: coordinated emergency posture
+  activation across token, sale, distributor, buyback, and secondary venue.
 - `test/SystemLifecycle.t.sol`: end-to-end lifecycle flow across sale,
-  distribution, redemption, and inventory state.
+  secondary trading, distribution, redemption, and inventory state.
 - `test/SteamRevenueAnalytics.t.sol`: read-only analytics coverage for
   inventory, policy, revenue, and buyback state.
 

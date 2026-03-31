@@ -14,7 +14,8 @@ tokenised revenue-right system with:
 - a separate primary-sale contract,
 - a separate revenue-distribution contract,
 - a separate buyback-reserve contract,
-- an optional secondary-market venue-management contract,
+- a deployable secondary-market execution venue,
+- a separate secondary-market venue-management contract,
 - explicit treasury-inventory discipline,
 - and a read-only analytics layer for lifecycle inspection.
 
@@ -93,6 +94,26 @@ Primary responsibilities:
 - queued governance updates for price, notice period, and window changes,
 - timelocked unsupported-token recovery for non-core assets.
 
+### `SecondaryTradingVenue`
+
+Primary responsibilities:
+
+- escrow secondary-market listings,
+- route settlement-token proceeds directly to the seller or the seller's
+  chosen proceeds wallet,
+- support partial or full secondary purchases,
+- keep listed inventory explicit on-chain through `activeListingInventory`,
+- enforce market close controls without touching the core token, distributor,
+  or buyback balances,
+- recover only unsupported third-party tokens or untracked product inventory.
+
+Not responsible for:
+
+- minting or creating new `SVT`,
+- revenue deposit or claims,
+- buyback reserve custody,
+- AMM policy and venue metadata.
+
 ### `SecondaryMarketManager`
 
 Primary responsibilities:
@@ -119,6 +140,25 @@ This contract is an inspection and audit convenience layer. The core product
 does not depend on it to issue tokens, process claims, or execute buybacks.
 Because it aggregates multiple module reads, production front ends may prefer
 off-chain batching or Multicall3-style aggregation.
+
+### `SystemEmergencyController`
+
+Primary responsibilities:
+
+- coordinate named emergency postures across the token, sale, distribution,
+  buyback, and secondary-market execution layers,
+- let a designated emergency actor trigger a coherent response to a settlement
+  incident, venue incident, cash-flow incident, or full-stop event,
+- keep emergency orchestration separate from asset custody and routine
+  governance.
+
+Not responsible for:
+
+- minting or inventory release,
+- revenue deposit or claim accounting,
+- reserve custody,
+- secondary-market pricing, or
+- analytics.
 
 ## 3. Fund Flow
 
@@ -154,14 +194,36 @@ off-chain batching or Multicall3-style aggregation.
 
 ### Secondary-Market Path
 
+1. The issuer may deploy `SecondaryTradingVenue`.
+2. A holder approves the venue and escrows listed inventory into it.
+3. A second investor purchases all or part of the listing in the settlement
+   token.
+4. The venue routes settlement-token proceeds to the seller and transfers `SVT`
+   to the buyer.
+5. If the venue is registered as claim-excluded, listed inventory stays outside
+   claimable supply while escrowed.
+
+### Secondary-Market Governance Path
+
 1. The issuer may deploy `SecondaryMarketManager`.
 2. The distributor owner designates it as `secondaryMarketAdmin`.
-3. Supported AMM or venue contracts are registered through the manager.
-4. If a venue should not absorb claimable revenue, it is marked as excluded from
-   claimable supply.
-5. Trading then occurs through the supported external venue while the
-   distributor continues to reserve claims for circulating investor-held
-   balances only.
+3. `SecondaryTradingVenue` or a supported AMM venue is registered through the
+   manager.
+4. If a venue should not absorb claimable revenue, it is marked as excluded
+   from claimable supply.
+5. Trading then occurs through the deployable orderbook venue or the supported
+   external venue while the distributor continues to reserve claims for
+   circulating investor-held balances only.
+
+### Coordinated Emergency Path
+
+1. The issuer may deploy `SystemEmergencyController`.
+2. The token pause guardian and the emergency-guardian roles on sale,
+   distributor, buyback, and secondary venue may be delegated to it.
+3. A named emergency posture can then be activated with one call instead of a
+   sequence of ad hoc role actions.
+4. Module resumption remains a governed operational step rather than an
+   automatic on-chain unfreeze.
 
 ## 4. Inventory States
 
@@ -238,6 +300,9 @@ root-governance anchor.
 
 Sensitive non-core asset recovery also follows a delayed queue-and-execute path
 rather than immediate owner withdrawal.
+
+For stronger production governance, the system emergency controller can be
+assigned a separate `emergencyOperator` without changing module ownership.
 
 ### `treasury`
 
@@ -319,8 +384,11 @@ Practical implication:
 - standard ERC-20 tokens and typical USDC-style settlement assets are the
   intended target,
 - fee-on-transfer settlement tokens are intentionally rejected,
-- highly custom settlement tokens with blacklist, pause, or unusual admin
-  behaviors still create product-level operational risk.
+- rebasing settlement tokens are unsupported,
+- highly custom settlement tokens with blacklist, pause, upgrade, or unusual
+  admin behaviors still create product-level operational risk,
+- a settlement-token incident should trigger a coordinated defensive posture
+  rather than be treated as a normal operating condition.
 
 ## 8. Physical Liquidity Separation
 
@@ -350,7 +418,22 @@ The intended lifecycle is:
 9. optional funded buyback / redemption,
 10. optional supply retirement through burn.
 
-## 9. Analytics Layer
+## 10. Emergency State Matrix
+
+The recommended posture mapping is:
+
+- secondary-venue incident -> close `SecondaryTradingVenue`,
+- primary/secondary market freeze -> close `PrimaryIssuancePool` and
+  `SecondaryTradingVenue`,
+- revenue/buyback incident -> pause `RevenueDistributor` and `BuybackVault`,
+- settlement-token incident -> close sale and secondary trading, pause
+  distributor and buyback,
+- full stop -> additionally pause token transfers.
+
+The detailed matrix is documented in
+[emergency-matrix.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/emergency-matrix.md).
+
+## 11. Analytics Layer
 
 `SteamRevenueAnalytics` exposes a dedicated read-only system view.
 

@@ -6,7 +6,9 @@ import {MockStablecoin} from "../../contracts/mocks/MockStablecoin.sol";
 import {PrimaryIssuancePool} from "../../contracts/PrimaryIssuancePool.sol";
 import {RevenueDistributor} from "../../contracts/RevenueDistributor.sol";
 import {SecondaryMarketManager} from "../../contracts/SecondaryMarketManager.sol";
+import {SecondaryTradingVenue} from "../../contracts/SecondaryTradingVenue.sol";
 import {SteamRevenueToken} from "../../contracts/SteamRevenueToken.sol";
+import {SystemEmergencyController} from "../../contracts/SystemEmergencyController.sol";
 import {SteamRevenueAnalytics} from "../../contracts/analytics/SteamRevenueAnalytics.sol";
 
 interface Vm {
@@ -80,6 +82,7 @@ contract SystemTestBase is TestBase {
     address internal constant RESIDUAL_RECIPIENT = address(0xFEE1);
     address internal constant RECOVERY_RECIPIENT = address(0xD00D);
     address internal constant EXTERNAL_RECIPIENT = address(0xD0D0);
+    address internal constant EMERGENCY_OPERATOR = address(0xD0E0);
 
     string internal constant ASSET_REFERENCE = "Steam Network Revenue Pool - Park A";
     string internal constant CONTRACT_URI = "ipfs://steam/contract.json";
@@ -97,6 +100,8 @@ contract SystemTestBase is TestBase {
     RevenueDistributor internal distributor;
     BuybackVault internal vault;
     SecondaryMarketManager internal marketManager;
+    SecondaryTradingVenue internal secondaryVenue;
+    SystemEmergencyController internal emergencyController;
     SteamRevenueAnalytics internal analytics;
 
     function setUp() public virtual {
@@ -125,6 +130,7 @@ contract SystemTestBase is TestBase {
         VM.label(RESIDUAL_RECIPIENT, "residual-recipient");
         VM.label(RECOVERY_RECIPIENT, "recovery-recipient");
         VM.label(EXTERNAL_RECIPIENT, "external-recipient");
+        VM.label(EMERGENCY_OPERATOR, "emergency-operator");
 
         stable = new MockStablecoin("Mock USD", "mUSD", 6, address(this), STABLE_INITIAL_SUPPLY);
         auxiliaryToken = new MockStablecoin("Mock Reward", "mRWD", 18, address(this), 20_000 * 1e18);
@@ -151,12 +157,37 @@ contract SystemTestBase is TestBase {
             address(stable),
             MARKET_ACCESS_URI
         );
+        secondaryVenue = new SecondaryTradingVenue(address(this), address(token), address(stable));
+        emergencyController = new SystemEmergencyController(
+            address(this),
+            address(token),
+            address(pool),
+            address(distributor),
+            address(vault),
+            address(secondaryVenue)
+        );
         analytics = new SteamRevenueAnalytics(address(token), address(pool), address(distributor), address(vault));
 
         token.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
         distributor.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
         vault.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
+        emergencyController.setEmergencyOperator(EMERGENCY_OPERATOR);
+        token.setPauseGuardian(address(emergencyController));
+        pool.setEmergencyGuardian(address(emergencyController));
+        distributor.setEmergencyGuardian(address(emergencyController));
+        vault.setEmergencyGuardian(address(emergencyController));
+        secondaryVenue.setEmergencyGuardian(address(emergencyController));
         distributor.setSecondaryMarketAdmin(address(marketManager));
+        marketManager.configureVenue(
+            address(secondaryVenue),
+            SecondaryMarketManager.VenueKind.ORDERBOOK,
+            true,
+            true,
+            address(stable),
+            0,
+            0,
+            0
+        );
 
         VM.label(address(stable), "settlement-token");
         VM.label(address(auxiliaryToken), "auxiliary-token");
@@ -165,6 +196,8 @@ contract SystemTestBase is TestBase {
         VM.label(address(distributor), "revenue-distributor");
         VM.label(address(vault), "buyback-vault");
         VM.label(address(marketManager), "secondary-market-manager");
+        VM.label(address(secondaryVenue), "secondary-trading-venue");
+        VM.label(address(emergencyController), "system-emergency-controller");
         VM.label(address(analytics), "analytics");
 
         token.proposeRevenueDistributor(address(distributor));
@@ -223,6 +256,32 @@ contract SystemTestBase is TestBase {
     {
         stable.approve(address(distributor), amount);
         return distributor.depositGrossRevenue(amount, periodLabel, memo_, REPORT_URI, reportHash);
+    }
+
+    function _createSecondaryListing(
+        address seller,
+        uint256 tokenAmount,
+        uint256 unitPrice,
+        uint256 expiry,
+        address proceedsRecipient
+    ) internal returns (uint256 listingId) {
+        VM.startPrank(seller);
+        token.approve(address(secondaryVenue), tokenAmount);
+        listingId = secondaryVenue.createListing(tokenAmount, unitPrice, expiry, proceedsRecipient);
+        VM.stopPrank();
+    }
+
+    function _purchaseFromSecondaryVenue(
+        address buyer,
+        uint256 listingId,
+        uint256 tokenAmount,
+        address recipient
+    ) internal returns (uint256 settlementAmount) {
+        uint256 quoted = secondaryVenue.quotePurchase(listingId, tokenAmount);
+        VM.startPrank(buyer);
+        stable.approve(address(secondaryVenue), quoted);
+        settlementAmount = secondaryVenue.purchase(listingId, tokenAmount, recipient);
+        VM.stopPrank();
     }
 
     function _fundBuybackReserve(uint256 amount) internal {

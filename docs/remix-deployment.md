@@ -35,6 +35,10 @@ address may be used for:
 - revenue distributions,
 - optional buyback funding.
 
+For production-style behaviour, the settlement asset should be a standard
+ERC-20 with stable transfer semantics. Fee-on-transfer or rebasing settlement
+tokens are intentionally unsupported by the current implementation.
+
 ### Step 3. Deploy `SteamRevenueToken`
 
 Constructor inputs:
@@ -77,7 +81,22 @@ Constructor inputs:
 - `tokenAddress`: deployed `SteamRevenueToken` address
 - `settlementTokenAddress`: selected ERC-20 settlement token address
 
-### Step 7. Optional: Deploy `SecondaryMarketManager`
+### Step 7. Deploy `SecondaryTradingVenue`
+
+Constructor inputs:
+
+- `initialOwner`: SPV issuer wallet address
+- `productTokenAddress`: deployed `SteamRevenueToken` address
+- `settlementTokenAddress`: selected ERC-20 settlement token address
+
+This contract is the deployable secondary-market execution venue. It supports:
+
+- escrowed holder listings,
+- partial or full secondary purchases,
+- direct routing of settlement-token proceeds to the seller,
+- explicit accounting of listed inventory.
+
+### Step 8. Optional: Deploy `SecondaryMarketManager`
 
 Constructor inputs:
 
@@ -95,7 +114,21 @@ This optional layer can:
 - mark supported AMM or LP addresses as excluded from claimable supply,
 - expose a reference AMM range anchored to the buyback floor if one exists.
 
-### Step 8. Optional: Deploy `SteamRevenueAnalytics`
+### Step 9. Deploy `SystemEmergencyController`
+
+Constructor inputs:
+
+- `initialOwner`: SPV issuer wallet address
+- `tokenAddress`
+- `primarySalePoolAddress`
+- `revenueDistributorAddress`
+- `buybackVaultAddress`
+- `secondaryTradingVenueAddress`
+
+This optional coordination layer can activate named emergency postures without
+mixing emergency logic into the token, distributor, buyback, or venue modules.
+
+### Step 10. Optional: Deploy `SteamRevenueAnalytics`
 
 Constructor inputs:
 
@@ -113,7 +146,7 @@ This read-only layer is optional, but useful for demonstrating:
 - buyback-liquidity coverage,
 - and lifecycle state.
 
-### Step 9. Bind the Token to the Revenue Layer
+### Step 11. Bind the Token to the Revenue Layer
 
 From the owner wallet, call:
 
@@ -134,17 +167,34 @@ Optional but recommended after verification:
 If you do not manually lock the binding, the first successful formal revenue
 deposit will auto-lock it.
 
-### Step 10. Optional: Delegate Secondary-Market Venue Control
+### Step 12. Delegate Emergency-Guardian Roles
 
-If `SecondaryMarketManager` is deployed, from the owner wallet call:
+If `SystemEmergencyController` is deployed, assign it as:
+
+- `pauseGuardian` on `SteamRevenueToken`
+- `emergencyGuardian` on `PrimaryIssuancePool`
+- `emergencyGuardian` on `RevenueDistributor`
+- `emergencyGuardian` on `BuybackVault`
+- `emergencyGuardian` on `SecondaryTradingVenue`
+
+This gives the system a coherent emergency posture during a settlement-token or
+venue incident.
+
+### Step 13. Delegate Secondary-Market Venue Control
+
+From the owner wallet call:
 
 - `setSecondaryMarketAdmin(secondaryMarketManagerAddress)` on
   `RevenueDistributor`
 
-This gives the manager contract authority to update AMM or venue exclusions
-without giving it broader distribution-policy powers.
+Then register the deployable orderbook venue:
 
-### Step 11. Load Sale Inventory
+- `configureVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0)` on `SecondaryMarketManager`
+
+This gives the manager contract authority to update venue exclusions without
+giving it broader distribution-policy powers.
+
+### Step 14. Load Sale Inventory
 
 From the treasury wallet, call:
 
@@ -157,14 +207,14 @@ If treasury rotation is needed later, first migrate the actual token inventory
 out of the previous treasury wallet. Only then should the owner call
 `setTreasury(newTreasury)`.
 
-For a hand-operated Sepolia demonstration, the owner may optionally call
-`setGovernanceDelay(0)` on `RevenueDistributor` and `BuybackVault` immediately
-after deployment. The production-oriented default should remain a positive
-delay.
+For a hand-operated Sepolia demonstration, governance delay may be reduced to
+the minimum supported value, but not below it. The current implementation keeps
+`1 hours` as the minimum governance delay, so queued policy changes remain
+structurally visible even in a faster demo.
 
 ## 3. Demonstration Flow
 
-### Step 12. Execute an Investor Purchase
+### Step 15. Execute an Investor Purchase
 
 From the investor wallet:
 
@@ -175,7 +225,24 @@ You can also use:
 
 - `purchaseExactTokens(100000000000000000000, investor)`
 
-### Step 13. Deposit Revenue
+### Step 16. Demonstrate a Secondary-Market Listing and Purchase
+
+From a holder wallet:
+
+- approve `SecondaryTradingVenue` to spend a chosen amount of `SVT`
+- call `createListing(tokenAmount, unitPrice, expiry, proceedsRecipient)`
+
+From a second investor wallet:
+
+- approve `SecondaryTradingVenue` to spend the settlement token
+- call `purchase(listingId, tokenAmount, recipient)`
+
+Because `SecondaryTradingVenue` is configured as a claim-excluded venue, listed
+inventory does not accrue holder revenue while escrowed in the venue. Once the
+purchase settles and the buyer receives the tokens, that inventory returns to
+circulating claimable supply.
+
+### Step 17. Deposit Revenue
 
 From the owner or revenue-operator wallet:
 
@@ -197,26 +264,27 @@ Configurable gross-split path:
 The first successful revenue deposit locks the distributor binding if it was not
 manually locked earlier.
 
-### Step 14. Claim Revenue
+### Step 18. Claim Revenue
 
 From the holder wallet:
 
 - call `withdrawableRevenueOf(holder)` on `RevenueDistributor`
 - call `claimRevenue()` on `RevenueDistributor`
 
-### Step 15. Optional: Register a Supported Secondary-Market Venue
+### Step 19. Optional: Register an Additional Supported AMM Venue
 
-If a Sepolia AMM or supported venue contract address exists, the issuer may
-call `configureVenue(...)` on `SecondaryMarketManager` to:
+If a Sepolia AMM or other supported venue contract address exists, the issuer
+may call `configureVenue(...)` on `SecondaryMarketManager` to:
 
 - record the paired asset and fee tier,
 - record a reference AMM price band,
 - mark the venue as excluded from claimable supply.
 
-This allows the repo to demonstrate a deployable secondary-market layer without
-forcing AMM router logic into the core product contracts.
+This allows the repo to demonstrate both a deployable orderbook-style
+secondary market and an optional AMM policy layer without forcing router logic
+into the core product contracts.
 
-### Step 16. Optional: Demonstrate Buyback Redemption
+### Step 20. Optional: Demonstrate Buyback Redemption
 
 From the owner wallet:
 
@@ -240,7 +308,17 @@ From the holder wallet:
 This should be presented as an optional funded value-support mechanism, not as a
 guarantee that market price always equals modelled value.
 
-### Step 17. Optional: Inspect Lifecycle State
+### Step 21. Optional: Demonstrate an Emergency Posture
+
+If `SystemEmergencyController` is deployed, one controlled demo can call:
+
+- `activateSecondaryVenueIncidentPosture()` for a venue-only freeze, or
+- `activateSettlementTokenIncidentPosture()` for a broader settlement freeze
+
+Then confirm the expected module states before explaining how normal operation
+would later resume under issuer governance.
+
+### Step 22. Optional: Inspect Lifecycle State
 
 If `SteamRevenueAnalytics` is deployed, inspect:
 

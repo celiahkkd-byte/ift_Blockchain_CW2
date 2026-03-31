@@ -31,6 +31,11 @@ Before submission, confirm:
 - `contractURI`, `assetDocumentURI`, and `policyURI` point to the intended disclosure files.
 - if the optional secondary-market layer is deployed, `marketAccessURI` points to
   the intended venue-policy metadata,
+- if `SecondaryTradingVenue` is deployed, its product token and settlement token
+  match the intended market pair,
+- if `SystemEmergencyController` is deployed, it is intentionally assigned as
+  the token pause guardian and the emergency guardian on the sale,
+  distributor, buyback, and secondary-venue layers,
 - if `SecondaryMarketManager` is used, `secondaryMarketAdmin` is assigned
   intentionally and only after the distributor is the intended live instance.
 
@@ -63,10 +68,16 @@ demonstrated:
 - queued policy updates cannot execute before the configured governance delay,
 - `pause()` / `unpause()` controls exist at the token layer and emergency pause
   paths exist in the distributor and buyback layers,
+- if `SystemEmergencyController` is deployed, its settlement-token, market, and
+  full-stop postures produce the intended coordinated freezes,
 - `fundBuybackReserve(...)` preloads reserve liquidity in `BuybackVault`,
 - `setMinimumBuybackNoticePeriod(...)` and `setBuybackWindow(...)` constrain the
   buyback path,
 - `redeemToBuyback(...)` burns tokens and pays from the vault reserve,
+- `SecondaryTradingVenue.createListing(...)` escrows already-issued inventory
+  rather than minting new inventory,
+- `SecondaryTradingVenue.purchase(...)` routes settlement-token proceeds to the
+  seller and returns listed inventory to circulating supply,
 - if `SecondaryMarketManager` is deployed, `configureVenue(...)` can register a
   supported venue, set an AMM-style fee tier, and toggle claim exclusion
   without changing token, distributor, or vault custody,
@@ -110,6 +121,9 @@ At the time of writing, the repository test suite covers:
 - analytics coverage across inventory, revenue, buyback, and policy state,
 - secondary-market venue registration, claim exclusion, and reference AMM-band
   logic,
+- secondary-market listing, purchase, cancellation, and venue recovery guards,
+- coordinated emergency postures across token, sale, distributor, buyback, and
+  secondary venue,
 - full cross-module lifecycle behaviour.
 
 ## 4. Remix Deployment Checks
@@ -120,19 +134,28 @@ During the Sepolia demonstration, confirm:
 2. `PrimaryIssuancePool` deploys successfully in Remix.
 3. `RevenueDistributor` deploys successfully in Remix.
 4. `BuybackVault` deploys successfully in Remix.
-5. Optional: `SecondaryMarketManager` deploys successfully in Remix.
-6. `proposeRevenueDistributor(...)` is called on the token.
-7. `acceptTokenBinding()` is called on the distributor.
-8. `lockRevenueDistributor()` is called or the operator understands that the
+5. `SecondaryTradingVenue` deploys successfully in Remix.
+6. `SystemEmergencyController` deploys successfully in Remix if the full system
+   stack is being demonstrated.
+7. Optional: `SecondaryMarketManager` deploys successfully in Remix.
+8. `proposeRevenueDistributor(...)` is called on the token.
+9. `acceptTokenBinding()` is called on the distributor.
+10. If `SystemEmergencyController` is used, it is assigned as the token pause
+    guardian and the emergency guardian on the sale, distributor, buyback, and
+    secondary venue.
+11. `lockRevenueDistributor()` is called or the operator understands that the
    first revenue deposit auto-locks the binding.
-9. Optional: if `SecondaryMarketManager` is used, it is set as
+12. Optional: if `SecondaryMarketManager` is used, it is set as
    `secondaryMarketAdmin` and any AMM/venue address intended to hold inventory
    is registered through `configureVenue(...)`.
-10. Treasury inventory is moved into the sale contract.
-11. The investor approves and purchases `SVT`.
-12. The issuer or operator deposits revenue through the distributor.
-13. The holder calls `claimRevenue()`.
-14. Optional buyback steps are only demonstrated if fully funded and configured.
+13. Treasury inventory is moved into the sale contract.
+14. The investor approves and purchases `SVT`.
+15. A holder approves `SecondaryTradingVenue` and creates a secondary listing.
+16. A second investor approves the venue and executes a secondary purchase.
+17. The issuer or operator deposits revenue through the distributor.
+18. The holder calls `claimRevenue()`.
+19. Optional buyback steps are only demonstrated if fully funded and configured.
+20. Optional: one emergency posture is exercised and its effects are confirmed.
 
 ## 5. Explanation Checks for the Report
 
@@ -150,6 +173,10 @@ The written report should clearly explain:
 - why supported AMM or LP venue addresses may be excluded from claimable
   distribution supply,
 - whether the optional buyback path exists and how it is funded,
+- what emergency posture exists for settlement-token incidents or venue
+  incidents,
+- which settlement-token classes are supported and which are intentionally
+  unsupported,
 - what limitations or risks remain off-chain.
 
 ## 6. Investor-Facing Sanity Check

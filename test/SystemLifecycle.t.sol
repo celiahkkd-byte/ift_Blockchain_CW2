@@ -4,6 +4,39 @@ pragma solidity ^0.8.24;
 import {SystemTestBase} from "./utils/SystemTestBase.sol";
 
 contract SystemLifecycleTest is SystemTestBase {
+    function testPrimarySaleSecondaryTradeRevenueClaimAndBuybackRemainCoherent() public {
+        _purchase(INVESTOR, 100_000 * 1e6);
+
+        uint256 listingId = _createSecondaryListing(INVESTOR, 30_000 * 1e18, 1_200_000, 0, INVESTOR);
+        uint256 secondarySettlement = _purchaseFromSecondaryVenue(INVESTOR_TWO, listingId, 10_000 * 1e18, INVESTOR_TWO);
+
+        assertEq(secondarySettlement, 12_000 * 1e6, "secondary settlement mismatch");
+        assertEq(distributor.claimableSupply(), 80_000 * 1e18, "claimable supply after secondary trade mismatch");
+
+        _depositRevenueFromOwner(
+            800 * 1e6, "2026-11", "November net cash flow after secondary trade", keccak256("2026-11-report")
+        );
+
+        assertApproxEq(distributor.withdrawableRevenueOf(INVESTOR), 700 * 1e6, 1, "seller claim mismatch");
+        assertApproxEq(distributor.withdrawableRevenueOf(INVESTOR_TWO), 100 * 1e6, 1, "buyer claim mismatch");
+
+        _queueAndExecuteBuybackPriceUpdate(1_500_000);
+        _queueAndExecuteMinimumBuybackNoticePeriodUpdate(1 days);
+        _queueAndExecuteBuybackWindowUpdate(block.timestamp + 1 days, block.timestamp + 2 days);
+        vault.setBuybackActive(true);
+        _fundBuybackReserve(15_000 * 1e6);
+        VM.warp(block.timestamp + 1 days + 1);
+
+        VM.startPrank(INVESTOR_TWO);
+        token.approve(address(vault), 10_000 * 1e18);
+        uint256 payoutAmount = vault.redeemToBuyback(10_000 * 1e18);
+        VM.stopPrank();
+
+        assertEq(payoutAmount, 15_000 * 1e6, "buyback payout mismatch");
+        assertEq(token.balanceOf(INVESTOR_TWO), 0, "buyer inventory after redemption mismatch");
+        assertEq(token.totalSupply(), INITIAL_SUPPLY - 10_000 * 1e18, "burned supply mismatch");
+    }
+
     function testFullLifecycleAcrossSaleDistributionAndBuybackModules() public {
         _purchase(INVESTOR, 100_000 * 1e6);
 
