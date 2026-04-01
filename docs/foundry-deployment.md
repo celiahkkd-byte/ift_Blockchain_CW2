@@ -32,25 +32,38 @@ Populate:
 - `PROCEEDS_RECIPIENT`
 - `REVENUE_OPERATOR`
 - `RESIDUAL_REVENUE_RECIPIENT`
+- `MATCHING_ENGINE_FEE_RECIPIENT`
+- `MATCHING_ENGINE_MAKER_FEE_BPS`
+- `MATCHING_ENGINE_TAKER_FEE_BPS`
 - final IPFS URIs for `CONTRACT_URI`, `ASSET_DOCUMENT_URI`, `POLICY_URI`, and
-  `MARKET_ACCESS_URI`
+  `TRANSFER_VENUE_POLICY_URI`
+- `MARKET_POLICY_URI` if the signed-order market stack is part of the rollout
+
+The current shell wrappers are fail-closed. They now reject zero-address
+placeholders, malformed private keys, placeholder-style URIs, and incomplete
+governed address books before `forge script` starts.
+
+For the shortest operator-facing version of the governed flow, see
+`docs/governed-operator-guide.md`.
 
 ## 3. Build and Test Locally
 
 ```bash
-forge build
-forge test -vv
+forge build --offline
+forge test -q --offline
 ```
 
 ## 4. Optional Scripted Deployment
 
-Option A:
+### Option A: Convenience Owner-Led Demo Rollout
+
+This is the quick path for local testing or classroom demonstrations:
 
 ```bash
 zsh script/deploy-testnet.sh
 ```
 
-Option B:
+Or:
 
 ```bash
 set -a
@@ -59,6 +72,71 @@ set +a
 forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC_URL" --broadcast -vv
 ```
 
+### Option B: Governed Timelock-Owned Rollout
+
+This is the production-oriented path. It deploys `CoreTimelock`,
+`RoleManager`, `MigrationCoordinator`, and the product modules with the
+timelock as owner from genesis:
+
+```bash
+zsh script/preflight-governed-testnet.sh deploy
+zsh script/deploy-governed-testnet.sh
+```
+
+Or:
+
+```bash
+set -a
+source .env
+set +a
+forge script script/DeployGovernedSystem.s.sol:DeployGovernedSystem --rpc-url "$RPC_URL" --broadcast -vv
+```
+
+Required additional environment variables for governed rollout:
+
+- `TIMELOCK_OWNER`
+- `TIMELOCK_DELAY`
+- `TIMELOCK_PROPOSER`
+- `TIMELOCK_EXECUTOR`
+- `TIMELOCK_CANCELLER`
+
+Required additional environment variables for the governed bootstrap scripts:
+
+- `TIMELOCK_ADDRESS`
+- `ROLE_MANAGER_ADDRESS`
+- `MIGRATION_COORDINATOR_ADDRESS`
+- `STEAM_REVENUE_TOKEN_ADDRESS`
+- `PRIMARY_ISSUANCE_POOL_ADDRESS`
+- `REVENUE_DISTRIBUTOR_ADDRESS`
+- `BUYBACK_VAULT_ADDRESS`
+- `TRANSFER_VENUE_REGISTRY_ADDRESS`
+- `SECONDARY_TRADING_VENUE_ADDRESS`
+- `SYSTEM_EMERGENCY_CONTROLLER_ADDRESS`
+- `SIGNED_ORDER_BOOK_ADDRESS`
+- `MARKET_RISK_CONTROLS_ADDRESS`
+- `SETTLEMENT_ROUTER_ADDRESS`
+- `MATCHING_ENGINE_ADDRESS`
+- `BOOTSTRAP_BATCH_LABEL`
+- `EXPECT_OWNER_BYPASS_DISABLED`
+
+Optional but recommended delegated operator variables:
+
+- `VENUE_REGISTRY_ADMIN`
+- `EMERGENCY_OPERATOR`
+- `METADATA_ADMIN`
+- `TREASURY_ADMIN`
+- `ALLOWLIST_ADMIN`
+- `SALE_ADMIN`
+- `DISTRIBUTION_ADMIN`
+- `BUYBACK_ADMIN`
+- `RESERVE_MANAGER`
+- `MARKET_ADMIN`
+- `MARKET_GUARDIAN`
+- `ENABLE_SYSTEM_ALLOWLIST_BYPASS`
+- `EXPECT_TRANSFER_RESTRICTIONS_ENABLED`
+- `EXPECT_INVESTOR_ELIGIBILITY_ENFORCED`
+- `EXPECT_MAX_PROTOCOL_FEE_BPS`
+
 The scripted deployment now creates:
 
 - `SteamRevenueToken`
@@ -66,9 +144,118 @@ The scripted deployment now creates:
 - `RevenueDistributor`
 - `BuybackVault`
 - `SecondaryTradingVenue`
-- `SecondaryMarketManager`
+- `TransferVenueRegistry`
+- `SignedOrderBook`
+- `MarketRiskControls`
+- `SettlementRouter`
+- `MatchingEngine`
 - `SystemEmergencyController`
 - `SteamRevenueAnalytics`
+
+Note: `Deploy.s.sol` is a convenience owner-led rollout. `DeployGovernedSystem.s.sol`
+solves the ownership problem by deploying modules directly under the timelock,
+but a fully governed production deployment still cannot complete all owner-only
+configuration in one broadcast because `CoreTimelock` enforces a minimum
+`1 hours` delay. After governed deployment, the owner-only bootstrap actions
+must still be queued and executed through the timelock. After bootstrap, call
+`CoreTimelock.disableOwnerBypass()` so the timelock owner cannot continue to
+act as an implicit proposer / executor / canceller.
+
+Governed bootstrap is now scripted in two additional steps:
+
+```bash
+zsh script/preflight-governed-testnet.sh bootstrap
+zsh script/queue-governed-bootstrap.sh
+```
+
+Wait until `TIMELOCK_DELAY` has elapsed, then:
+
+```bash
+zsh script/execute-governed-bootstrap.sh
+```
+
+Those scripts queue and execute a single batch that:
+
+- wires `RoleManager` across the governed modules,
+- wires `MigrationCoordinator` across the migratable modules,
+- binds `SteamRevenueToken` to `RevenueDistributor`,
+- registers `SecondaryTradingVenue` and `MatchingEngine` in
+  `TransferVenueRegistry`,
+- wires `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine`,
+- registers live modules in `MigrationCoordinator`,
+- grants guardian roles to `SystemEmergencyController`,
+- optionally grants delegated admin roles and a delegated
+  `TransferVenueRegistry.registryAdmin`,
+- and optionally grants system allowlist-bypass roles to treasury and the core
+  operational contracts.
+
+Important: `disableOwnerBypass()` is still not part of the queued batch. It
+must be called separately by `TIMELOCK_OWNER` after bootstrap has completed and
+the intended proposer / executor / canceller addresses have been validated.
+`execute-governed-bootstrap.sh` now stops after the bootstrap batch when
+`EXPECT_OWNER_BYPASS_DISABLED=true` and prints that next step explicitly,
+rather than auto-running a release gate that must fail until owner bypass is
+disabled.
+
+Production note: `DeployGovernedSystem.s.sol` now rejects any `TIMELOCK_OWNER`
+address with no deployed code. The governed deployment path therefore fails if
+the timelock owner is a plain EOA.
+
+After bootstrap and after `disableOwnerBypass()` has been called, run the
+governance verifier:
+
+```bash
+zsh script/verify-governance-posture.sh
+```
+
+That verifier checks:
+
+- `CoreTimelock.owner()` equals `TIMELOCK_OWNER`,
+- `CoreTimelock.minDelay()` still equals `TIMELOCK_DELAY`,
+- `TIMELOCK_OWNER` has deployed code and therefore is not an EOA,
+- proposer / executor / canceller assignments match the expected addresses,
+- all core modules are still owned by the timelock,
+- and, by default, `ownerBypassDisabled()` is already `true`.
+
+Then run the bootstrap consistency validator:
+
+```bash
+zsh script/validate-governed-bootstrap.sh
+```
+
+That validator checks:
+
+- role-manager wiring across token, sale, distributor, buyback, venue, risk,
+  matching, and controller modules,
+- migration-coordinator wiring and active-module registration,
+- token/distributor/pool/vault/venue product and settlement pair consistency,
+- emergency guardian wiring and guardian role grants,
+- `TransferVenueRegistry`, `SignedOrderBook`, `SettlementRouter`, and
+  `MatchingEngine` connection integrity,
+- matching-engine fee recipient and fee model values,
+- policy URI consistency for token, registry, venue, and market policy layers,
+- optional delegated operator role grants,
+- and expected runtime flags such as transfer restrictions and investor
+  eligibility enforcement.
+
+The full launch-candidate gate is:
+
+```bash
+zsh script/release-governed-testnet.sh
+```
+
+For a shorter read-only PASS/FAIL summary without the local test run, use:
+
+```bash
+zsh script/launch-readiness-summary.sh
+```
+
+That wrapper now enforces the intended sequence:
+
+1. local build and tests,
+2. governance-posture verification, including the expected timelock delay,
+3. governed-bootstrap validation,
+4. concise launch-readiness summary.
 
 Note: the script only auto-releases sale inventory if `TREASURY_ADDRESS` is the
 same wallet as the broadcast deployer. Otherwise the designated treasury wallet
@@ -84,7 +271,11 @@ Record:
 - `RevenueDistributor` contract address
 - `BuybackVault` contract address
 - `SecondaryTradingVenue` contract address
-- `SecondaryMarketManager` contract address
+- `TransferVenueRegistry` contract address
+- `SignedOrderBook` contract address if used
+- `MatchingEngine` contract address if used
+- `SettlementRouter` contract address if used
+- `MarketRiskControls` contract address if used
 - `SystemEmergencyController` contract address
 - `SteamRevenueAnalytics` contract address
 - network name
@@ -96,12 +287,13 @@ Record:
    token.
 2. Call `proposeRevenueDistributor(...)` on the token.
 3. Call `acceptTokenBinding()` on the distributor.
-4. Optionally set `RevenueDistributor.secondaryMarketAdmin` to the deployed
-   `SecondaryMarketManager` if you want the manager contract to control venue
+4. Optionally set `RevenueDistributor.venueRegistryAdmin` to the deployed
+   `TransferVenueRegistry` if you want the registry contract to control venue
    exclusions.
 5. If `SystemEmergencyController` is deployed, confirm it has been assigned as
    the token pause guardian and the emergency guardian on the sale,
-   distributor, buyback, and secondary-venue layers.
+   distributor, buyback, secondary-venue, `MatchingEngine`, and
+   `MarketRiskControls` layers.
 6. Optionally call `lockRevenueDistributor()` on the token after verification.
 7. Release sale inventory from treasury into `PrimaryIssuancePool`.
 8. Approve `PrimaryIssuancePool` to spend the investor settlement token.
@@ -113,16 +305,25 @@ Record:
 12. The first successful revenue deposit auto-locks the distributor binding if
     it was not locked manually.
 13. Configure `SecondaryTradingVenue` as a claim-excluded supported venue
-    through `SecondaryMarketManager.configureVenue(...)`.
+    through `TransferVenueRegistry.registerVenue(...)`.
 14. Approve `SecondaryTradingVenue` to escrow a holder listing and create a
     secondary listing.
 15. Approve the settlement token to `SecondaryTradingVenue` from a second
     investor wallet and execute a secondary purchase.
 16. Optionally configure an additional AMM venue through
-    `SecondaryMarketManager.configureVenue(...)`.
-17. Call `claimRevenue()` from a holder wallet.
-18. If you want to demonstrate redemption, configure `BuybackVault`, fund the
+    `TransferVenueRegistry.registerVenue(...)`.
+17. If the governed rollout was used, verify the queued bootstrap batch has
+    executed successfully before live use:
+    `RoleManager` should be wired across modules, `MigrationCoordinator`
+    should have active modules registered, `TransferVenueRegistry` should show
+    both secondary venues as active, and `SignedOrderBook` plus
+    `SettlementRouter` should both point to `MatchingEngine`.
+18. If the signed-order stack is part of the rollout, approve the router from
+    both counterparties and execute one signed order through
+    `MatchingEngine.executeOrder(...)`.
+19. Call `claimRevenue()` from a holder wallet.
+20. If you want to demonstrate redemption, configure `BuybackVault`, fund the
     reserve, approve it to burn `SVT`, and call `redeemToBuyback(...)`.
-19. Optional: trigger a controller posture such as
+21. Optional: trigger a controller posture such as
     `activateSettlementTokenIncidentPosture()` and verify the intended freeze
     pattern.

@@ -103,6 +103,72 @@ contract SecondaryTradingVenueTest is SystemTestBase {
         assertEq(secondaryVenue.activeListingInventory(), 0, "active listing inventory should clear");
     }
 
+    function testExpiredListingCanBeClosedPermissionlesslyAndReturnsInventoryToSeller() public {
+        _purchase(INVESTOR, 40_000 * 1e6);
+        uint256 listingId = _createSecondaryListing(INVESTOR, 15_000 * 1e18, 1_100_000, block.timestamp + 1 days, INVESTOR);
+
+        assertEq(distributor.claimableSupply(), 25_000 * 1e18, "listed inventory should be excluded before expiry");
+        assertTrue(!secondaryVenue.isListingExpired(listingId), "listing should not start expired");
+
+        VM.warp(block.timestamp + 1 days + 1);
+        assertTrue(secondaryVenue.isListingExpired(listingId), "listing should become expired");
+
+        uint256 sellerBalanceBeforeClose = token.balanceOf(INVESTOR);
+        VM.prank(INVESTOR_TWO);
+        secondaryVenue.closeExpiredListing(listingId);
+
+        (address seller,, uint256 unitPrice, uint256 amountRemaining, uint256 expiry, bool active) =
+            secondaryVenue.listingState(listingId);
+
+        assertEq(seller, INVESTOR, "listing seller mismatch after expiry cleanup");
+        assertEq(unitPrice, 1_100_000, "listing price mismatch after expiry cleanup");
+        assertEq(amountRemaining, 0, "expired listing amount should clear");
+        assertEq(expiry, block.timestamp - 1, "listing expiry should stay recorded");
+        assertTrue(!active, "expired listing should deactivate");
+        assertEq(token.balanceOf(INVESTOR), sellerBalanceBeforeClose + 15_000 * 1e18, "expired inventory should return");
+        assertEq(secondaryVenue.activeListingInventory(), 0, "expired cleanup should clear tracked inventory");
+        assertEq(distributor.claimableSupply(), 40_000 * 1e18, "expired cleanup should restore claimable supply");
+    }
+
+    function testFuzz_VenueExclusionAccountingRemainsConservativeAcrossLifecycle(
+        uint96 listedRaw,
+        uint96 purchasedRaw,
+        uint96 revenueRaw
+    ) public {
+        _purchase(INVESTOR, 100_000 * 1e6);
+
+        uint256 listedWholeTokens = (uint256(listedRaw) % 99_999) + 1;
+        uint256 purchasedWholeTokens = uint256(purchasedRaw) % (listedWholeTokens + 1);
+        uint256 listedAmount = listedWholeTokens * 1e18;
+        uint256 purchasedAmount = purchasedWholeTokens * 1e18;
+        uint256 revenueAmount = ((uint256(revenueRaw) % 1_000_000) + 1) * 1e6;
+
+        uint256 listingId = _createSecondaryListing(INVESTOR, listedAmount, 1_100_000, block.timestamp + 1 days, INVESTOR);
+        if (purchasedAmount > 0) {
+            _purchaseFromSecondaryVenue(INVESTOR_TWO, listingId, purchasedAmount, INVESTOR_TWO);
+        }
+
+        uint256 expectedEligibleSupply = (100_000 * 1e18) - listedAmount + purchasedAmount;
+        assertEq(distributor.claimableSupply(), expectedEligibleSupply, "eligible supply mismatch before distribution");
+
+        _depositRevenueFromOwner(revenueAmount, "2027-FZZ", "Fuzzed venue exclusion distribution", keccak256("2027-fzz"));
+
+        uint256 totalWithdrawableBeforeCleanup =
+            distributor.withdrawableRevenueOf(INVESTOR) + distributor.withdrawableRevenueOf(INVESTOR_TWO);
+        assertApproxEq(totalWithdrawableBeforeCleanup, revenueAmount, 2, "claims should stay within funded revenue");
+        assertEq(distributor.withdrawableRevenueOf(address(secondaryVenue)), 0, "venue should not accumulate claims");
+
+        VM.warp(block.timestamp + 1 days + 1);
+        if (secondaryVenue.isListingExpired(listingId)) {
+            secondaryVenue.closeExpiredListing(listingId);
+        }
+
+        uint256 totalWithdrawableAfterCleanup =
+            distributor.withdrawableRevenueOf(INVESTOR) + distributor.withdrawableRevenueOf(INVESTOR_TWO);
+        assertEq(distributor.claimableSupply(), 100_000 * 1e18, "cleanup should restore full investor claimable supply");
+        assertApproxEq(totalWithdrawableAfterCleanup, revenueAmount, 2, "historical claims should survive cleanup");
+    }
+
     function testRecoveryIsTimelockedAndProtectsListedInventory() public {
         _purchase(INVESTOR, 40_000 * 1e6);
         _createSecondaryListing(INVESTOR, 15_000 * 1e18, 1_100_000, 0, INVESTOR);

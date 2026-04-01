@@ -17,82 +17,25 @@ into a known defensive posture without first reconfiguring module-level roles.
 
 ## 2. Coordinated Emergency Postures
 
-### Secondary-Venue Incident
+The controller now exposes an explicit core-module view through
+`moduleState()` and an advanced-market view through `advancedMarketState()`.
+The postures below therefore apply to both the custodial listing venue and, if
+configured, the signed-order market stack.
 
-Trigger:
-- an issue is isolated to `SecondaryTradingVenue`
-- secondary listings or purchases should stop
-- primary sale and revenue claims may continue
+| Posture | Token Transfers | Primary Sale | Secondary Venue | Signed-Order Market | Revenue Claims | Buyback | Typical Trigger |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `DISTRIBUTOR_INCIDENT` | open | open | open | open | paused | open | accounting or claim issue isolated to `RevenueDistributor` |
+| `BUYBACK_RESERVE_INCIDENT` | open | open | open | open | open | paused | reserve mismatch or buyback-policy incident |
+| `SECONDARY_VENUE_INCIDENT` | open | open | closed | closed and halted | open | open | venue, routing, or market-access issue across secondary execution paths |
+| `PRIMARY_AND_SECONDARY_MARKET_FREEZE` | open | closed | closed | closed and halted | open | open | market-access freeze without halting claims |
+| `REVENUE_AND_BUYBACK_INCIDENT` | open | open | open | open | paused | paused | payout-stack issue across claims and redemption |
+| `SETTLEMENT_TOKEN_INCIDENT` | open | closed | closed | closed and halted | paused | paused | settlement token paused, blacklisted, or operationally unsafe |
+| `GOVERNANCE_INCIDENT` | paused | closed | closed | closed and halted | paused | paused | governance compromise or high-confidence admin incident |
+| `FULL_STOP` | paused | closed | closed | closed and halted | paused | paused | generic system-wide containment posture |
 
-Controller action:
-- close `SecondaryTradingVenue`
-
-Unaffected modules:
-- `SteamRevenueToken`
-- `PrimaryIssuancePool`
-- `RevenueDistributor`
-- `BuybackVault`
-
-### Primary-and-Secondary Market Freeze
-
-Trigger:
-- market-access operations should stop
-- distribution and redemption logic may continue
-
-Controller action:
-- close `PrimaryIssuancePool`
-- close `SecondaryTradingVenue`
-
-Unaffected modules:
-- `SteamRevenueToken`
-- `RevenueDistributor`
-- `BuybackVault`
-
-### Revenue-and-Buyback Incident
-
-Trigger:
-- a cash-flow allocation or redemption issue affects payout modules
-- token transferability and listing activity may continue temporarily
-
-Controller action:
-- pause `RevenueDistributor`
-- pause `BuybackVault`
-
-Unaffected modules:
-- `SteamRevenueToken`
-- `PrimaryIssuancePool`
-- `SecondaryTradingVenue`
-
-### Settlement-Token Incident
-
-Trigger:
-- the settlement token is paused, blacklisted, upgraded unexpectedly, or
-  otherwise treated as unsafe for immediate settlement
-
-Controller action:
-- close `PrimaryIssuancePool`
-- close `SecondaryTradingVenue`
-- pause `RevenueDistributor`
-- pause `BuybackVault`
-
-Rationale:
-- cash-flow settlement and redemption should stop
-- new market entries should stop
-- pure ERC-20 transferability can remain active while the issuer assesses the
-  incident
-
-### Full Stop
-
-Trigger:
-- severe protocol, custody, or accounting incident
-- the safest response is to freeze all operational layers
-
-Controller action:
-- pause `SteamRevenueToken`
-- close `PrimaryIssuancePool`
-- close `SecondaryTradingVenue`
-- pause `RevenueDistributor`
-- pause `BuybackVault`
+`GOVERNANCE_INCIDENT` and `FULL_STOP` intentionally produce the same module
+freeze pattern. The distinction is the recorded incident cause, which matters
+for operational reporting and post-incident review.
 
 ## 3. Governance Assumption
 
@@ -114,7 +57,10 @@ is:
 2. snapshot balances and state,
 3. deploy the replacement module,
 4. reconcile reserves, claims, and venue balances,
-5. complete migration under governed procedures.
+5. if the signed-order stack is live, close `MatchingEngine`, halt
+   `MarketRiskControls`, and publish the market successor path,
+6. complete migration under governed procedures.
 
 That migration story is intentionally described as an operational policy rather
-than hard-coded proxy logic.
+than hard-coded proxy logic. See `docs/migration-playbook.md` for the expected
+freeze, snapshot, replacement, and reconciliation sequence.

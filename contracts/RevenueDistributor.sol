@@ -5,14 +5,24 @@ import {IERC20} from "./interfaces/IERC20.sol";
 import {IRevenueDistributorHook} from "./interfaces/IRevenueDistributorHook.sol";
 import {PrimaryIssuancePool} from "./PrimaryIssuancePool.sol";
 import {SteamRevenueToken} from "./SteamRevenueToken.sol";
+import {IRoleManager} from "./interfaces/IRoleManager.sol";
+import {IRevenueDistributorMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SafeCastLib} from "./utils/SafeCastLib.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedGovernance} from "./utils/TimelockedGovernance.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
-contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, TimelockedGovernance, TimelockedRecovery {
+contract RevenueDistributor is
+    Owned,
+    ReentrancyGuard,
+    IRevenueDistributorHook,
+    TimelockedGovernance,
+    TimelockedRecovery,
+    IRevenueDistributorMigrationControl
+{
     using SafeCastLib for int256;
     using SafeCastLib for uint256;
     using SafeTransferLib for IERC20;
@@ -70,11 +80,15 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     bool public paused;
     address public revenueOperator;
     address public distributionAdmin;
-    address public secondaryMarketAdmin;
+    address public venueRegistryAdmin;
     address public emergencyGuardian;
+    address public roleManager;
+    address public migrationCoordinator;
     uint256 public holderRevenueShareBps;
     address public residualRevenueRecipient;
     uint256 public excludedVenueInventory;
+    bool public depositsFrozenForMigration;
+    bool public claimsFrozenForMigration;
     PendingUintUpdate public pendingHolderRevenueShareUpdate;
     PendingAddressUpdate public pendingResidualRevenueRecipientUpdate;
 
@@ -96,8 +110,11 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     event Unpaused(address indexed account);
     event RevenueOperatorUpdated(address indexed previousOperator, address indexed newOperator);
     event DistributionAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
-    event SecondaryMarketAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
+    event VenueRegistryAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
+    event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
+    event MigrationFreezeUpdated(bool depositsFrozen, bool claimsFrozen);
     event HolderRevenueShareUpdated(uint256 previousShareBps, uint256 newShareBps);
     event ResidualRevenueRecipientUpdated(address indexed previousRecipient, address indexed newRecipient);
     event SecondaryMarketVenueExclusionUpdated(
@@ -186,7 +203,11 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function pause() external {
-        require(msg.sender == owner || msg.sender == emergencyGuardian, "owner/guardian only");
+        require(
+            msg.sender == owner || msg.sender == emergencyGuardian
+                || _hasRole(SystemRoles.DISTRIBUTOR_GUARDIAN_ROLE, msg.sender),
+            "owner/guardian only"
+        );
         require(!paused, "already paused");
         paused = true;
         emit Paused(msg.sender);
@@ -212,13 +233,25 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         distributionAdmin = newAdmin;
     }
 
+    function setRoleManager(address newRoleManager) external onlyOwner {
+        require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
+        emit RoleManagerUpdated(roleManager, newRoleManager);
+        roleManager = newRoleManager;
+    }
+
+    function setMigrationCoordinator(address newCoordinator) external onlyOwner {
+        require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
+        emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
+        migrationCoordinator = newCoordinator;
+    }
+
     function setGovernanceDelay(uint256 newDelay) external onlyOwner {
         _setGovernanceDelay(newDelay);
     }
 
-    function setSecondaryMarketAdmin(address newAdmin) external onlyOwner {
-        emit SecondaryMarketAdminUpdated(secondaryMarketAdmin, newAdmin);
-        secondaryMarketAdmin = newAdmin;
+    function setVenueRegistryAdmin(address newAdmin) external onlyOwner {
+        emit VenueRegistryAdminUpdated(venueRegistryAdmin, newAdmin);
+        venueRegistryAdmin = newAdmin;
     }
 
     function setEmergencyGuardian(address newGuardian) external onlyOwner {
@@ -227,15 +260,20 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function setRevenueOperator(address newOperator) external {
-        require(msg.sender == owner || msg.sender == distributionAdmin, "owner/distribution admin only");
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
+        );
         emit RevenueOperatorUpdated(revenueOperator, newOperator);
         revenueOperator = newOperator;
     }
 
     function setSecondaryMarketVenueExcluded(address venue, bool excluded) external {
         require(
-            msg.sender == owner || msg.sender == secondaryMarketAdmin,
-            "owner/secondary market admin only"
+            msg.sender == owner || msg.sender == venueRegistryAdmin
+                || _hasRole(SystemRoles.VENUE_REGISTRY_ADMIN_ROLE, msg.sender),
+            "owner/venue registry admin only"
         );
         require(venue != address(0), "venue=0");
         require(venue != address(this), "venue=distributor");
@@ -258,13 +296,21 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function setHolderRevenueShareBps(uint256 newShareBps) external {
-        require(msg.sender == owner || msg.sender == distributionAdmin, "owner/distribution admin only");
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
+        );
         require(newShareBps > 0 && newShareBps <= BPS_SCALE, "share out of range");
         _queueUintUpdate(pendingHolderRevenueShareUpdate, HOLDER_REVENUE_SHARE_UPDATE, newShareBps);
     }
 
     function cancelHolderRevenueShareBpsUpdate() external {
-        require(msg.sender == owner || msg.sender == distributionAdmin, "owner/distribution admin only");
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
+        );
         _cancelUintUpdate(pendingHolderRevenueShareUpdate, HOLDER_REVENUE_SHARE_UPDATE);
     }
 
@@ -276,13 +322,21 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function setResidualRevenueRecipient(address newRecipient) external {
-        require(msg.sender == owner || msg.sender == distributionAdmin, "owner/distribution admin only");
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
+        );
         require(newRecipient != address(0), "recipient=0");
         _queueAddressUpdate(pendingResidualRevenueRecipientUpdate, RESIDUAL_RECIPIENT_UPDATE, newRecipient);
     }
 
     function cancelResidualRevenueRecipientUpdate() external {
-        require(msg.sender == owner || msg.sender == distributionAdmin, "owner/distribution admin only");
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
+        );
         _cancelAddressUpdate(pendingResidualRevenueRecipientUpdate, RESIDUAL_RECIPIENT_UPDATE);
     }
 
@@ -291,6 +345,13 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         address newRecipient = _consumeAddressUpdate(pendingResidualRevenueRecipientUpdate, RESIDUAL_RECIPIENT_UPDATE);
         residualRevenueRecipient = newRecipient;
         emit ResidualRevenueRecipientUpdated(previousRecipient, newRecipient);
+    }
+
+    function setMigrationFreeze(bool freezeDeposits, bool freezeClaims) external override {
+        require(msg.sender == owner || msg.sender == migrationCoordinator, "owner/coordinator only");
+        depositsFrozenForMigration = freezeDeposits;
+        claimsFrozenForMigration = freezeClaims;
+        emit MigrationFreezeUpdated(freezeDeposits, freezeClaims);
     }
 
     function claimableSupply() public view returns (uint256) {
@@ -354,6 +415,7 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         string calldata reportUri_,
         bytes32 reportHash
     ) external onlyOwnerOrRevenueOperator whenNotPaused nonReentrant {
+        require(!depositsFrozenForMigration, "deposits frozen");
         _depositRevenue(
             amount, periodLabel, distributionMemo, reportUri_, reportHash, _defaultReportHashAlgorithm(reportHash)
         );
@@ -367,6 +429,7 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         bytes32 reportHash,
         ReportHashAlgorithm reportHashAlgorithm
     ) public onlyOwnerOrRevenueOperator whenNotPaused nonReentrant {
+        require(!depositsFrozenForMigration, "deposits frozen");
         _depositRevenue(amount, periodLabel, distributionMemo, reportUri_, reportHash, reportHashAlgorithm);
     }
 
@@ -416,7 +479,8 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         string calldata distributionMemo,
         string calldata reportUri_,
         bytes32 reportHash
-    ) external returns (uint256 holderAmount, uint256 residualAmount) {
+    ) external onlyOwnerOrRevenueOperator whenNotPaused nonReentrant returns (uint256 holderAmount, uint256 residualAmount) {
+        require(!depositsFrozenForMigration, "deposits frozen");
         return _depositGrossRevenue(
             grossAmount,
             periodLabel,
@@ -441,6 +505,7 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         nonReentrant
         returns (uint256 holderAmount, uint256 residualAmount)
     {
+        require(!depositsFrozenForMigration, "deposits frozen");
         return _depositGrossRevenue(
             grossAmount,
             periodLabel,
@@ -504,10 +569,12 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function claimRevenue() external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(!claimsFrozenForMigration, "claims frozen");
         claimedAmount = _claimRevenueFor(msg.sender, msg.sender);
     }
 
     function claimRevenueFor(address account) external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(!claimsFrozenForMigration, "claims frozen");
         require(account != address(0), "account=0");
         claimedAmount = _claimRevenueFor(msg.sender, account);
     }
@@ -823,7 +890,10 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
     }
 
     function _onlyOwnerOrRevenueOperator() internal view {
-        require(msg.sender == owner || msg.sender == revenueOperator, "owner/operator only");
+        require(
+            msg.sender == owner || msg.sender == revenueOperator || _hasRole(SystemRoles.REVENUE_OPERATOR_ROLE, msg.sender),
+            "owner/operator only"
+        );
     }
 
     function _whenNotPaused() internal view {
@@ -878,5 +948,9 @@ contract RevenueDistributor is Owned, ReentrancyGuard, IRevenueDistributorHook, 
         if (toExcludedVenue && !fromExcludedVenue) {
             excludedVenueInventory += amount;
         }
+    }
+
+    function _hasRole(bytes32 role, address account) internal view returns (bool) {
+        return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
     }
 }

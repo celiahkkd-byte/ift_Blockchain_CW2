@@ -1,7 +1,12 @@
 #!/bin/zsh
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
 
-forge build
-RUST_LOG=error forge test -q
+enter_project_root
+
+log_step "Building contracts"
+run_forge build --offline
+log_step "Running full test suite"
+RUST_LOG=error run_forge test -q --offline

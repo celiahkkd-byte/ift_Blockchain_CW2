@@ -3,13 +3,22 @@ pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
 import {SteamRevenueToken} from "./SteamRevenueToken.sol";
+import {IRoleManager} from "./interfaces/IRoleManager.sol";
+import {IBuybackVaultMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedGovernance} from "./utils/TimelockedGovernance.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
-contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, TimelockedRecovery {
+contract BuybackVault is
+    Owned,
+    ReentrancyGuard,
+    TimelockedGovernance,
+    TimelockedRecovery,
+    IBuybackVaultMigrationControl
+{
     using SafeTransferLib for IERC20;
 
     uint256 public constant DEFAULT_MINIMUM_BUYBACK_NOTICE_PERIOD = 7 days;
@@ -31,6 +40,10 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     address public buybackAdmin;
     address public reserveManager;
     address public emergencyGuardian;
+    address public roleManager;
+    address public migrationCoordinator;
+    bool public fundingFrozenForMigration;
+    bool public redemptionFrozenForMigration;
     PendingUintUpdate public pendingBuybackPriceUpdate;
     PendingUintUpdate public pendingMinimumNoticePeriodUpdate;
     PendingWindowUpdate public pendingBuybackWindowUpdate;
@@ -44,6 +57,9 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     event BuybackAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event ReserveManagerUpdated(address indexed previousManager, address indexed newManager);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
+    event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
+    event MigrationFreezeUpdated(bool fundingFrozen, bool redemptionFrozen);
     event BuybackPriceUpdated(uint256 previousPricePerToken, uint256 newPricePerToken);
     event BuybackStatusUpdated(bool buybackActive);
     event BuybackWindowUpdated(
@@ -85,6 +101,18 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
         buybackAdmin = newAdmin;
     }
 
+    function setRoleManager(address newRoleManager) external onlyOwner {
+        require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
+        emit RoleManagerUpdated(roleManager, newRoleManager);
+        roleManager = newRoleManager;
+    }
+
+    function setMigrationCoordinator(address newCoordinator) external onlyOwner {
+        require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
+        emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
+        migrationCoordinator = newCoordinator;
+    }
+
     function setReserveManager(address newManager) external onlyOwner {
         emit ReserveManagerUpdated(reserveManager, newManager);
         reserveManager = newManager;
@@ -100,7 +128,11 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function pause() external {
-        require(msg.sender == owner || msg.sender == emergencyGuardian, "owner/guardian only");
+        require(
+            msg.sender == owner || msg.sender == emergencyGuardian
+                || _hasRole(SystemRoles.BUYBACK_GUARDIAN_ROLE, msg.sender),
+            "owner/guardian only"
+        );
         require(!paused, "already paused");
         paused = true;
         emit Paused(msg.sender);
@@ -113,13 +145,19 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function setBuybackPricePerToken(uint256 newPricePerToken) external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         require(newPricePerToken > 0, "price=0");
         _queueUintUpdate(pendingBuybackPriceUpdate, BUYBACK_PRICE_UPDATE, newPricePerToken);
     }
 
     function cancelBuybackPricePerTokenUpdate() external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         _cancelUintUpdate(pendingBuybackPriceUpdate, BUYBACK_PRICE_UPDATE);
     }
 
@@ -131,19 +169,28 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function setBuybackActive(bool active) external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         buybackActive = active;
         emit BuybackStatusUpdated(active);
     }
 
     function setBuybackWindow(uint256 newWindowStart, uint256 newWindowEnd) external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         _requireProposedBuybackWindow(newWindowStart, newWindowEnd);
         _queueWindowUpdate(pendingBuybackWindowUpdate, BUYBACK_WINDOW_UPDATE, newWindowStart, newWindowEnd);
     }
 
     function cancelBuybackWindowUpdate() external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         _cancelWindowUpdate(pendingBuybackWindowUpdate, BUYBACK_WINDOW_UPDATE);
     }
 
@@ -159,12 +206,18 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function setMinimumBuybackNoticePeriod(uint256 newNoticePeriod) external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         _queueUintUpdate(pendingMinimumNoticePeriodUpdate, MINIMUM_NOTICE_PERIOD_UPDATE, newNoticePeriod);
     }
 
     function cancelMinimumBuybackNoticePeriodUpdate() external {
-        require(msg.sender == owner || msg.sender == buybackAdmin, "owner/buyback admin only");
+        require(
+            msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
+            "owner/buyback admin only"
+        );
         _cancelUintUpdate(pendingMinimumNoticePeriodUpdate, MINIMUM_NOTICE_PERIOD_UPDATE);
     }
 
@@ -176,8 +229,12 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function fundBuybackReserve(uint256 amount) external nonReentrant {
-        require(msg.sender == owner || msg.sender == reserveManager, "owner/reserve manager only");
+        require(
+            msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
+            "owner/reserve manager only"
+        );
         require(!paused, "vault paused");
+        require(!fundingFrozenForMigration, "funding frozen");
         require(amount > 0, "amount=0");
         uint256 balanceBefore = settlementTokenBalance();
         SETTLEMENT_TOKEN.safeTransferFrom(msg.sender, address(this), amount);
@@ -188,7 +245,10 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function withdrawBuybackReserve(address recipient, uint256 amount) external nonReentrant {
-        require(msg.sender == owner || msg.sender == reserveManager, "owner/reserve manager only");
+        require(
+            msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
+            "owner/reserve manager only"
+        );
         require(!paused, "vault paused");
         require(recipient != address(0), "recipient=0");
         require(amount > 0, "amount=0");
@@ -203,7 +263,10 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function cancelBuybackReserveWithdrawal() external {
-        require(msg.sender == owner || msg.sender == reserveManager, "owner/reserve manager only");
+        require(
+            msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
+            "owner/reserve manager only"
+        );
         require(reserveWithdrawalPending, "no withdrawal pending");
         address recipient = pendingReserveWithdrawalRecipient;
         uint256 amount = pendingReserveWithdrawalAmount;
@@ -212,7 +275,10 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
     }
 
     function executeBuybackReserveWithdrawal() external nonReentrant {
-        require(msg.sender == owner || msg.sender == reserveManager, "owner/reserve manager only");
+        require(
+            msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
+            "owner/reserve manager only"
+        );
         require(!paused, "vault paused");
         require(reserveWithdrawalPending, "no withdrawal pending");
         require(block.timestamp >= pendingReserveWithdrawalExecuteAfter, "governance delay");
@@ -242,6 +308,7 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
 
     function redeemToBuyback(uint256 tokenAmount) external nonReentrant returns (uint256 payoutAmount) {
         require(!paused, "vault paused");
+        require(!redemptionFrozenForMigration, "redemption frozen");
         require(buybackActive, "buyback inactive");
         require(isBuybackWindowOpen(), "window closed");
         require(tokenAmount > 0, "amount=0");
@@ -263,6 +330,13 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
 
     function setRecoveryDelay(uint256 newDelay) external onlyOwner {
         _setRecoveryDelay(newDelay);
+    }
+
+    function setMigrationFreeze(bool fundingFrozen, bool redemptionFrozen) external override {
+        require(msg.sender == owner || msg.sender == migrationCoordinator, "owner/coordinator only");
+        fundingFrozenForMigration = fundingFrozen;
+        redemptionFrozenForMigration = redemptionFrozen;
+        emit MigrationFreezeUpdated(fundingFrozen, redemptionFrozen);
     }
 
     function queueUnsupportedTokenRecovery(address tokenAddress, address recipient, uint256 amount) external onlyOwner {
@@ -295,5 +369,9 @@ contract BuybackVault is Owned, ReentrancyGuard, TimelockedGovernance, Timelocke
         pendingReserveWithdrawalAmount = 0;
         pendingReserveWithdrawalExecuteAfter = 0;
         reserveWithdrawalPending = false;
+    }
+
+    function _hasRole(bytes32 role, address account) internal view returns (bool) {
+        return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
     }
 }

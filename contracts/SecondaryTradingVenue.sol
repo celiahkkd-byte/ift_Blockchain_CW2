@@ -2,12 +2,15 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IRoleManager} from "./interfaces/IRoleManager.sol";
+import {ISecondaryTradingVenueMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
-contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
+contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, ISecondaryTradingVenueMigrationControl {
     using SafeTransferLib for IERC20;
 
     struct Listing {
@@ -25,7 +28,10 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
 
     address public marketAdmin;
     address public emergencyGuardian;
+    address public roleManager;
+    address public migrationCoordinator;
     bool public marketClosed;
+    bool public migrationMarketCloseLocked;
     uint256 public nextListingId;
     uint256 public activeListingInventory;
     uint256 public totalTokenVolume;
@@ -35,6 +41,9 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
 
     event MarketAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
+    event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
+    event MigrationMarketCloseLockUpdated(bool locked);
     event MarketStatusUpdated(bool marketClosed);
     event ListingCreated(
         uint256 indexed listingId,
@@ -47,6 +56,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
     event ListingPriceUpdated(uint256 indexed listingId, uint256 previousUnitPrice, uint256 newUnitPrice);
     event ListingExpiryUpdated(uint256 indexed listingId, uint256 previousExpiry, uint256 newExpiry);
     event ListingCancelled(uint256 indexed listingId, address indexed seller, uint256 unsoldAmount);
+    event ListingExpired(uint256 indexed listingId, address indexed caller, address indexed seller, uint256 unsoldAmount);
     event ListingPurchased(
         uint256 indexed listingId,
         address indexed buyer,
@@ -110,6 +120,11 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
         return SETTLEMENT_TOKEN.balanceOf(address(this));
     }
 
+    function isListingExpired(uint256 listingId) public view returns (bool) {
+        Listing storage listing = _listings[listingId];
+        return listing.active && listing.expiry != 0 && block.timestamp > listing.expiry;
+    }
+
     function quotePurchase(uint256 listingId, uint256 tokenAmount) public view returns (uint256) {
         Listing storage listing = _listings[listingId];
         require(listing.active, "listing inactive");
@@ -123,6 +138,18 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
         marketAdmin = newAdmin;
     }
 
+    function setRoleManager(address newRoleManager) external onlyOwner {
+        require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
+        emit RoleManagerUpdated(roleManager, newRoleManager);
+        roleManager = newRoleManager;
+    }
+
+    function setMigrationCoordinator(address newCoordinator) external onlyOwner {
+        require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
+        emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
+        migrationCoordinator = newCoordinator;
+    }
+
     function setEmergencyGuardian(address newGuardian) external onlyOwner {
         emit EmergencyGuardianUpdated(emergencyGuardian, newGuardian);
         emergencyGuardian = newGuardian;
@@ -131,14 +158,31 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
     function setMarketClosed(bool closed) external {
         if (closed) {
             require(
-                msg.sender == owner || msg.sender == marketAdmin || msg.sender == emergencyGuardian,
+                msg.sender == owner || msg.sender == marketAdmin || msg.sender == emergencyGuardian
+                    || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender)
+                    || _hasRole(SystemRoles.MARKET_GUARDIAN_ROLE, msg.sender),
                 "owner/admin/guardian only"
             );
         } else {
-            require(msg.sender == owner || msg.sender == marketAdmin, "owner/market admin only");
+            require(
+                msg.sender == owner || msg.sender == marketAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
+                "owner/market admin only"
+            );
+            require(!migrationMarketCloseLocked, "migration close locked");
         }
 
         marketClosed = closed;
+        emit MarketStatusUpdated(closed);
+    }
+
+    function setMigrationMarketClosed(bool closed) external override {
+        require(msg.sender == owner || msg.sender == migrationCoordinator, "owner/coordinator only");
+        if (msg.sender == migrationCoordinator) {
+            require(closed, "coordinator close only");
+        }
+        migrationMarketCloseLocked = closed;
+        marketClosed = closed;
+        emit MigrationMarketCloseLockUpdated(closed);
         emit MarketStatusUpdated(closed);
     }
 
@@ -201,14 +245,21 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
             "seller or closed-market admin only"
         );
 
-        uint256 unsoldAmount = listing.amountRemaining;
-        listing.amountRemaining = 0;
-        listing.active = false;
-        activeListingInventory -= unsoldAmount;
-
+        uint256 unsoldAmount = _closeListing(listing);
         PRODUCT_TOKEN.safeTransfer(listing.seller, unsoldAmount);
 
         emit ListingCancelled(listingId, listing.seller, unsoldAmount);
+    }
+
+    function closeExpiredListing(uint256 listingId) external nonReentrant {
+        Listing storage listing = _listings[listingId];
+        require(listing.active, "listing inactive");
+        require(listing.expiry != 0 && block.timestamp > listing.expiry, "listing not expired");
+
+        uint256 unsoldAmount = _closeListing(listing);
+        PRODUCT_TOKEN.safeTransfer(listing.seller, unsoldAmount);
+
+        emit ListingExpired(listingId, msg.sender, listing.seller, unsoldAmount);
     }
 
     function purchase(uint256 listingId, uint256 tokenAmount, address recipient)
@@ -275,5 +326,16 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery {
 
     function _ceilDiv(uint256 left, uint256 right) internal pure returns (uint256) {
         return left == 0 ? 0 : ((left - 1) / right) + 1;
+    }
+
+    function _closeListing(Listing storage listing) internal returns (uint256 unsoldAmount) {
+        unsoldAmount = listing.amountRemaining;
+        listing.amountRemaining = 0;
+        listing.active = false;
+        activeListingInventory -= unsoldAmount;
+    }
+
+    function _hasRole(bytes32 role, address account) internal view returns (bool) {
+        return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
     }
 }

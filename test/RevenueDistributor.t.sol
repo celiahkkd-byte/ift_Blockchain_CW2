@@ -233,6 +233,12 @@ contract RevenueDistributorTest is SystemTestBase {
         );
     }
 
+    function testDistributorRecoveryDelayCannotBeReducedBelowMinimum() public {
+        (bool success,) = address(distributor).call(abi.encodeWithSelector(distributor.setRecoveryDelay.selector, 12 hours));
+        assertTrue(!success, "distributor recovery delay below minimum should fail");
+        assertEq(distributor.recoveryDelay(), 3 days, "default recovery delay should remain unchanged");
+    }
+
     function testDuplicateDistributionPeriodIsRejected() public {
         _purchase(INVESTOR, 10_000 * 1e6);
         _depositRevenueFromOwner(100 * 1e6, "2026-07", "July net cash flow", keccak256("2026-07-report"));
@@ -345,6 +351,69 @@ contract RevenueDistributorTest is SystemTestBase {
 
         distributor.unpause();
         assertTrue(!distributor.paused(), "owner unpause failed");
+    }
+
+    function testGrossRevenueDepositEnforcesAccessControlPauseAndMigrationFreeze() public {
+        _purchase(INVESTOR, 50_000 * 1e6);
+
+        // unauthorized caller cannot deposit gross revenue
+        assertTrue(stable.transfer(INVESTOR, 100 * 1e6), "stable transfer to investor failed");
+        VM.startPrank(INVESTOR);
+        stable.approve(address(distributor), 100 * 1e6);
+        (bool unauthorizedSuccess,) = address(distributor).call(
+            abi.encodeWithSelector(
+                distributor.depositGrossRevenue.selector,
+                100 * 1e6, "2026-11G-unauth", "Unauthorized gross deposit", REPORT_URI, keccak256("2026-11G-unauth")
+            )
+        );
+        VM.stopPrank();
+        assertTrue(!unauthorizedSuccess, "unauthorized caller should not deposit gross revenue");
+
+        // revenue operator can deposit gross revenue
+        stable.mint(OPERATOR, 500 * 1e6);
+        VM.startPrank(OPERATOR);
+        stable.approve(address(distributor), 500 * 1e6);
+        (bool operatorSuccess,) = address(distributor).call(
+            abi.encodeWithSelector(
+                distributor.depositGrossRevenue.selector,
+                500 * 1e6, "2026-11G-op", "Operator gross deposit", REPORT_URI, keccak256("2026-11G-op")
+            )
+        );
+        VM.stopPrank();
+        assertTrue(operatorSuccess, "revenue operator should be allowed to deposit gross revenue");
+
+        // paused distributor blocks depositGrossRevenue
+        distributor.setEmergencyGuardian(DISTRIBUTOR_GUARDIAN);
+        VM.prank(DISTRIBUTOR_GUARDIAN);
+        distributor.pause();
+        stable.approve(address(distributor), 200 * 1e6);
+        (bool pausedSuccess,) = address(distributor).call(
+            abi.encodeWithSelector(
+                distributor.depositGrossRevenue.selector,
+                200 * 1e6, "2026-11G-paused", "Paused gross deposit", REPORT_URI, keccak256("2026-11G-paused")
+            )
+        );
+        assertTrue(!pausedSuccess, "paused distributor should block depositGrossRevenue");
+        distributor.unpause();
+
+        // migration freeze blocks depositGrossRevenue
+        distributor.setMigrationFreeze(true, false);
+        stable.approve(address(distributor), 200 * 1e6);
+        (bool frozenSuccess,) = address(distributor).call(
+            abi.encodeWithSelector(
+                distributor.depositGrossRevenue.selector,
+                200 * 1e6, "2026-11G-frozen", "Frozen gross deposit", REPORT_URI, keccak256("2026-11G-frozen")
+            )
+        );
+        assertTrue(!frozenSuccess, "migration-frozen distributor should block depositGrossRevenue");
+        distributor.setMigrationFreeze(false, false);
+
+        // owner can deposit gross revenue after freeze is lifted
+        stable.approve(address(distributor), 300 * 1e6);
+        (uint256 holderAmount, uint256 residualAmount) = distributor.depositGrossRevenue(
+            300 * 1e6, "2026-11G-ok", "Post-freeze gross deposit", REPORT_URI, keccak256("2026-11G-ok")
+        );
+        assertTrue(holderAmount + residualAmount == 300 * 1e6, "gross revenue split should sum to deposited amount");
     }
 
     function testDistributorRecoveryIsTimelockedAndCancelable() public {

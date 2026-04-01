@@ -1,19 +1,14 @@
 #!/bin/zsh
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT_DIR"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
 
-if [[ ! -f .env ]]; then
-  echo "Missing .env file. Copy .env.example to .env and fill in your values."
-  exit 1
-fi
+load_project_env
+require_owner_led_deploy_env
 
-set -a
-source .env
-set +a
+log_step "Running pre-deploy validation (build + full test suite)"
+zsh "$SCRIPT_DIR/validate-clean.sh"
+log_note "Pre-deploy validation passed."
 
-/opt/homebrew/bin/forge script script/Deploy.s.sol:Deploy \
-  --rpc-url "$RPC_URL" \
-  --broadcast \
-  -vv
+run_forge_script script/Deploy.s.sol:Deploy --broadcast -vv

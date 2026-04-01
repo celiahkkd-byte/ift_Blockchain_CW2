@@ -96,7 +96,7 @@ This contract is the deployable secondary-market execution venue. It supports:
 - direct routing of settlement-token proceeds to the seller,
 - explicit accounting of listed inventory.
 
-### Step 8. Optional: Deploy `SecondaryMarketManager`
+### Step 8. Optional: Deploy `TransferVenueRegistry`
 
 Constructor inputs:
 
@@ -105,14 +105,34 @@ Constructor inputs:
 - `revenueDistributorAddress`: deployed `RevenueDistributor` address
 - `buybackVaultAddress`: deployed `BuybackVault` address
 - `settlementTokenAddress`: selected ERC-20 settlement token address
-- `marketAccessURI`: `ipfs://steam/market-access.json`
+- `transferVenuePolicyURI`: `ipfs://steam/market-access.json`
 
 This optional layer can:
 
 - register supported on-chain venues,
+- whitelist supported settlement assets,
 - store AMM-style venue parameters,
 - mark supported AMM or LP addresses as excluded from claimable supply,
+- deprecate a supported venue while retaining an on-chain policy trail,
 - expose a reference AMM range anchored to the buyback floor if one exists.
+
+### Step 8A. Optional: Deploy the Signed-Order Market Stack
+
+Deploy, in order:
+
+- `SignedOrderBook(initialOwner)`
+- `MarketRiskControls(initialOwner, settlementTokenAddress, marketPolicyURI)`
+- `SettlementRouter(initialOwner)`
+- `MatchingEngine(initialOwner, signedOrderBookAddress, settlementRouterAddress, marketRiskControlsAddress, feeRecipient)`
+
+Then connect the stack by calling:
+
+- `setMatchingEngine(matchingEngineAddress)` on `SignedOrderBook`
+- `setMatchingEngine(matchingEngineAddress)` on `SettlementRouter`
+- optional `setFeeModel(makerFeeBps, takerFeeBps)` on `MatchingEngine`
+
+This path provides EIP-712 orders, nonce cancellation, partial fills,
+maker/taker fee logic, and non-custodial settlement routing.
 
 ### Step 9. Deploy `SystemEmergencyController`
 
@@ -184,14 +204,13 @@ venue incident.
 
 From the owner wallet call:
 
-- `setSecondaryMarketAdmin(secondaryMarketManagerAddress)` on
-  `RevenueDistributor`
+- `setVenueRegistryAdmin(transferVenueRegistryAddress)` on `RevenueDistributor`
 
 Then register the deployable orderbook venue:
 
-- `configureVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0)` on `SecondaryMarketManager`
+- `registerVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0, "ipfs://steam/venues/secondary-trading-venue.json")` on `TransferVenueRegistry`
 
-This gives the manager contract authority to update venue exclusions without
+This gives the registry contract authority to update venue exclusions without
 giving it broader distribution-policy powers.
 
 ### Step 14. Load Sale Inventory
@@ -211,6 +230,11 @@ For a hand-operated Sepolia demonstration, governance delay may be reduced to
 the minimum supported value, but not below it. The current implementation keeps
 `1 hours` as the minimum governance delay, so queued policy changes remain
 structurally visible even in a faster demo.
+
+For a fully governed live rollout, `CoreTimelock`, `RoleManager`, and
+`MigrationCoordinator` should be deployed first and the owner-only module
+configuration should then be completed in later transactions through the
+timelock.
 
 ## 3. Demonstration Flow
 
@@ -241,6 +265,18 @@ Because `SecondaryTradingVenue` is configured as a claim-excluded venue, listed
 inventory does not accrue holder revenue while escrowed in the venue. Once the
 purchase settles and the buyer receives the tokens, that inventory returns to
 circulating claimable supply.
+
+### Step 16A. Optional: Demonstrate a Signed-Order Match
+
+If the signed-order stack is deployed:
+
+- approve `SettlementRouter` from the maker wallet for the asset it is offering
+- approve `SettlementRouter` from the taker wallet for the counter-asset leg
+- sign the maker order off-chain against `SignedOrderBook`
+- call `MatchingEngine.executeOrder(...)` from the taker wallet
+
+This demonstrates the non-custodial path where inventory does not sit in venue
+escrow while the order is resting.
 
 ### Step 17. Deposit Revenue
 
@@ -274,7 +310,7 @@ From the holder wallet:
 ### Step 19. Optional: Register an Additional Supported AMM Venue
 
 If a Sepolia AMM or other supported venue contract address exists, the issuer
-may call `configureVenue(...)` on `SecondaryMarketManager` to:
+may call `registerVenue(...)` on `TransferVenueRegistry` to:
 
 - record the paired asset and fee tier,
 - record a reference AMM price band,
@@ -346,7 +382,9 @@ The most useful transaction hashes to retain are:
 - `PrimaryIssuancePool` deployment
 - `RevenueDistributor` deployment
 - `BuybackVault` deployment
-- `SecondaryMarketManager` deployment if used
+- `TransferVenueRegistry` deployment if used
+- `SignedOrderBook`, `MatchingEngine`, `SettlementRouter`, and
+  `MarketRiskControls` deployment if used
 - treasury `releaseTreasuryInventory(...)`
 - investor `purchase(...)`
 - issuer or operator `depositRevenue(...)`

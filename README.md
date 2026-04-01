@@ -8,6 +8,25 @@ representation, sale, revenue-distribution, and buyback layers so the product
 reads as a structured financial design rather than a single monolithic token
 contract.
 
+It should be positioned as a `production-aware prototype`, not as finished
+institutional-grade market infrastructure. The repo hardens governance,
+recovery, emergency, and accounting paths, but a real launch would still
+require a multisig owner, a formal migration playbook, and an approved
+settlement-token policy.
+The governed rollout is therefore a fail-closed, workflow-enforced launch path,
+not a claim that the protocol is already impossible to misconfigure on-chain.
+
+The current codebase now includes the on-chain governance and migration layers
+expected in a serious deployment path:
+
+- a central `CoreTimelock` for high-risk governance execution,
+- a central `RoleManager` for operational and compliance roles,
+- a `MigrationCoordinator` for deprecation, successor, and cut-off signalling,
+- optional allowlist enforcement in both the token and the primary-sale layer.
+
+Execution-oriented governed rollout steps now live in
+[`docs/governed-operator-guide.md`](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/governed-operator-guide.md).
+
 ## Project Overview
 
 - Asset abstraction: ring-fenced net cash flows from an industrial steam
@@ -24,12 +43,27 @@ contract.
 - `PrimaryIssuancePool`: primary-market sale layer.
 - `RevenueDistributor`: revenue deposit, disclosure, and claim layer.
 - `BuybackVault`: optional funded redemption layer.
-- `SecondaryMarketManager`: secondary-market venue governance and AMM-policy
-  layer.
+- `TransferVenueRegistry`: transfer-venue governance, settlement-asset policy,
+  claim-exclusion, and AMM-reference layer.
 - `SecondaryTradingVenue`: deployable secondary-market execution venue for
   escrowed peer-to-peer listings settled in the chosen ERC-20 asset.
+- `SignedOrderBook`: EIP-712 order hashing, signature validation, nonce
+  invalidation, cancellation, and fill tracking.
+- `MatchingEngine`: maker/taker execution, partial fills, fee checks, and
+  price-constraint validation for signed orders.
+- `SettlementRouter`: non-custodial token and settlement transfer routing for
+  matched trades.
+- `MarketRiskControls`: settlement-asset whitelist, order-class blocking, fee
+  caps, and trading halts for the signed-order path.
+- `CoreTimelock`: central timelock for governed execution of high-risk actions.
+- `RoleManager`: central registry for admin, guardian, operator, and investor
+  eligibility roles.
+- `MigrationCoordinator`: chain-level registry for active modules, deprecated
+  modules, successors, migration cut-offs, and coordinated freeze signals,
+  including matching-engine shutdown during market migration.
 - `SystemEmergencyController`: optional coordinated emergency layer for
-  market, cash-flow, settlement-token, and full-stop incident postures.
+  market, cash-flow, settlement-token, and full-stop incident postures across
+  both `SecondaryTradingVenue` and the signed-order market stack.
 - `SteamRevenueAnalytics`: optional read-only inspection layer.
 
 ## Why This Is an FT
@@ -73,30 +107,37 @@ revenue-right instrument rather than an NFT-style register of distinct assets.
 The default role assumption is that the product is issued by an `SPV issuer`.
 Within the on-chain system:
 
-- `owner` handles contract-level administration.
-- module-level admin and guardian roles can be delegated without changing
-  overall contract ownership.
+- `CoreTimelock` should own the core product modules in a governed deployment.
+- `RoleManager` should hold the active admin, guardian, operator, bypass, and
+  eligible-investor assignments.
 - `treasury` holds unreleased inventory and releases labelled sale tranches.
 - `revenueOperator` may deposit revenue and upload disclosure-linked
   distributions.
 - investors hold circulating `SVT`, claim distributions, transfer tokens, and
   may optionally redeem through the buyback vault.
 
+For production, the timelock owner should be a multisig or equivalent governed
+wallet rather than a single EOA.
+
 ## Core Mechanics
 
 - Fixed supply at deployment, with no post-launch mint path.
 - Explicit treasury inventory release for staged financing without changing
   `totalSupply`.
+- Optional allowlist enforcement for both `SVT` transfers and primary-market
+  purchases through the central `RoleManager`.
 - Delegated admin roles for metadata, treasury, sale, distribution, reserve,
-  and emergency actions.
+  emergency, and compliance actions.
 - Revenue distributions handled by a separate `RevenueDistributor`, not by the
   token contract itself.
 - Buyback reserves held in a separate `BuybackVault`, not mixed with claim
   liquidity.
+- High-risk owner actions can be routed through `CoreTimelock` instead of being
+  executed directly by an EOA.
 - Revenue and buyback modules both support emergency pause controls.
 - A dedicated `SystemEmergencyController` can coordinate venue closure, sale
-  closure, distributor pause, buyback pause, and full-stop posture from a
-  single emergency authority.
+  closure, signed-order market shutdown, distributor pause, buyback pause, and
+  full-stop posture from a single emergency authority.
 - Sensitive distribution and buyback policy changes are queued behind a
   governance delay before execution.
 - Treasury-address changes and reserve withdrawals are also delayed through
@@ -118,8 +159,17 @@ Within the on-chain system:
   layer.
 - The distributor binding can be locked manually after verification and is also
   auto-locked by the first formal revenue deposit.
+- `MigrationCoordinator` can mark live modules as deprecated, publish successor
+  modules and migration cut-off times, and push migration freeze signals into
+  distributor, sale, buyback, custodial-venue, and matching-engine layers. It
+  also exposes explicit module lifecycle states plus migration-plan and
+  reconciliation artifacts for front ends and operators, together with a
+  read-only operation policy view that flags deprecated modules still accepting
+  fresh ingress.
 - Unsupported third-party token recovery uses a queued, delayed governance flow
   rather than immediate owner extraction.
+- Recovery-sensitive modules default to a `3 day` recovery delay and do not
+  allow configuration below `1 day`.
 - The settlement token is assumed to be a standard ERC-20 with stable transfer
   semantics. Fee-on-transfer, rebasing, blacklist-controlled, or unexpectedly
   paused settlement tokens should be treated as unsupported for production use.
@@ -153,8 +203,12 @@ Secondary-market access is intentionally split into two parts:
 
 - `SecondaryTradingVenue` provides a deployable escrow-and-purchase execution
   venue for secondary trades inside the project repository.
-- `SecondaryMarketManager` records supported venues, publishes AMM reference
-  parameters, and marks venue inventory as excluded from claimable supply.
+- `TransferVenueRegistry` records supported venues, whitelists settlement
+  assets, publishes AMM reference parameters, and marks venue inventory as
+  excluded from claimable supply.
+- `SignedOrderBook + MatchingEngine + SettlementRouter + MarketRiskControls`
+  provide a more mature signed-order path with non-custodial settlement,
+  partial fills, maker/taker fees, and explicit trading halts.
 
 This means the project now supports both a primary market and a deployable
 secondary market without forcing hard-coded Uniswap router logic into the core
@@ -165,14 +219,23 @@ with the seller after a post-distribution transfer. If an issuer later supports
 an AMM venue, the pool address can be registered as an excluded
 secondary-market venue so pool inventory stays outside eligible claim supply.
 
-The current repo therefore supports two secondary-market paths:
+The current repo therefore supports three secondary-market paths:
 
 - a deployable on-chain listing venue through `SecondaryTradingVenue`, and
+- a signed-order maker/taker path through `SignedOrderBook`, `MatchingEngine`,
+  `SettlementRouter`, and `MarketRiskControls`, and
 - optional external venue support, including AMM policies for Uniswap v3 or
-  other supported venues through `SecondaryMarketManager`.
+  other supported venues through `TransferVenueRegistry`.
 
 If a supported AMM or LP venue is used, the pool address can be registered as
 claim-excluded so venue-held inventory does not absorb holder distributions.
+
+The two in-repo execution paths now have different roles. `SecondaryTradingVenue`
+remains the conservative custodial listing venue with partial fills and
+expired-listing cleanup. The signed-order stack is the more mature market path:
+it supports EIP-712 orders, nonce cancellation, maker/taker fees, settlement
+asset controls, and non-custodial settlement routing. Even so, neither path
+guarantees deep liquidity or replaces external market making.
 
 The optional buyback path is an auxiliary value-support extension rather than
 the core source of token value. The main economic logic remains revenue
@@ -191,6 +254,10 @@ participation plus transferability.
 - Reserve-ledger and physical-liquidity mismatches remain an operational risk,
   which is why the buyback vault checks both the booked reserve and the actual
   settlement-token balance.
+- Governance centralisation remains a residual risk unless `owner` is assigned
+  to a multisig and high-risk actions follow a formal process.
+- Live-module failures still require an operational migration procedure rather
+  than proxy-style in-place upgrades.
 
 ## Demonstration Path
 
@@ -202,24 +269,29 @@ The recommended submission path is `Remix + MetaMask + Sepolia`.
 4. Deploy `BuybackVault`.
 5. Deploy `SecondaryTradingVenue`.
 6. Deploy `SystemEmergencyController`.
-7. Optionally deploy `SecondaryMarketManager`.
-8. Optionally deploy `SteamRevenueAnalytics`.
-9. Bind the token to the distributor through
+7. Optionally deploy `TransferVenueRegistry`.
+8. Optionally deploy `SignedOrderBook`, `MarketRiskControls`,
+   `SettlementRouter`, and `MatchingEngine`.
+9. Optionally deploy `SteamRevenueAnalytics`.
+10. Bind the token to the distributor through
    `proposeRevenueDistributor(...) -> acceptTokenBinding()`.
-10. Assign `SystemEmergencyController` as the token pause guardian and the
+11. Assign `SystemEmergencyController` as the token pause guardian and the
     emergency guardian on the sale, distributor, buyback, and secondary-venue
     layers.
-11. Connect `SecondaryMarketManager` as the distributor's `secondaryMarketAdmin`
-   and register the deployed `SecondaryTradingVenue` as an excluded orderbook
-   venue.
-12. Optionally call `lockRevenueDistributor()` once the binding has been checked.
-13. Release a treasury tranche into `PrimaryIssuancePool`.
-14. Execute an investor purchase.
-15. List part of the purchased position in `SecondaryTradingVenue`.
-16. Execute a secondary-market purchase from another wallet.
-17. Deposit revenue with disclosure metadata through `RevenueDistributor`.
-18. Claim revenue from holder wallets.
-19. Optionally fund `BuybackVault`, open a buyback window, and redeem part of a
+12. Connect `TransferVenueRegistry` as the distributor's `venueRegistryAdmin`
+    and register the deployed `SecondaryTradingVenue` as an excluded orderbook
+    venue.
+13. If the signed-order stack is deployed, connect `SettlementRouter` and
+    `SignedOrderBook` to `MatchingEngine`, approve the router, and test one
+    maker/taker fill.
+14. Optionally call `lockRevenueDistributor()` once the binding has been checked.
+15. Release a treasury tranche into `PrimaryIssuancePool`.
+16. Execute an investor purchase.
+17. List part of the purchased position in `SecondaryTradingVenue` or fill a
+    signed order through `MatchingEngine`.
+18. Deposit revenue with disclosure metadata through `RevenueDistributor`.
+19. Claim revenue from holder wallets.
+20. Optionally fund `BuybackVault`, open a buyback window, and redeem part of a
     holder position.
 
 For classroom or Sepolia demonstrations, the repo uses the minimum supported
@@ -238,7 +310,10 @@ first, wait the configured governance delay if non-zero, and then execute it.
 - Revenue distributor contract address: `[to be inserted after deployment]`
 - Buyback vault contract address: `[to be inserted after deployment]`
 - Secondary trading venue contract address: `[to be inserted after deployment]`
-- Secondary market manager contract address: `[optional, to be inserted after deployment]`
+- Transfer venue registry contract address: `[optional, to be inserted after deployment]`
+- Core timelock contract address: `[optional, to be inserted after deployment]`
+- Role manager contract address: `[optional, to be inserted after deployment]`
+- Migration coordinator contract address: `[optional, to be inserted after deployment]`
 - Analytics contract address: `[optional, to be inserted after deployment]`
 - Settlement token used in demo: `Sepolia USDC` or another existing Sepolia
   ERC-20 used consistently in the submission
@@ -249,16 +324,22 @@ first, wait the configured governance delay if non-zero, and then execute it.
 - `docs/architecture.md`: contract responsibilities, fund flows, inventory
   states, trust boundaries, and lifecycle logic.
 - `docs/product-spec.md`: full product design, tokenomics, risks, and lifecycle.
-- `docs/secondary-market.md`: execution venue design, AMM policy,
+- `docs/secondary-market.md`: execution venue design, transfer-venue policy,
   claim-exclusion logic, buyback-floor interpretation, and secondary-market
   lifecycle.
+- `docs/governance-posture.md`: production governance baseline and recovery
+  posture.
+- `docs/migration-playbook.md`: freeze, snapshot, replacement, and reconciliation
+  sequence for live-module incidents.
+- `docs/settlement-token-policy.md`: supported and unsupported settlement-asset
+  classes.
 - `docs/emergency-matrix.md`: coordinated emergency postures and how they map
   to each module.
 - `docs/remix-deployment.md`: detailed Remix deployment and demo steps.
 - `docs/foundry-deployment.md`: supplementary Foundry workflow.
 - `docs/validation-checklist.md`: self-review checklist for build, test, and
   deployment validation.
-- `metadata/`: contract, asset, policy, market-access, and report JSON
+- `metadata/`: contract, asset, policy, transfer-venue policy, and report JSON
   templates for IPFS.
 
 `SteamRevenueAnalytics` remains optional. It is a read-only inspection helper,
@@ -279,12 +360,17 @@ checks:
   timelocked policy updates.
 - `test/BuybackVault.t.sol`: reserve funding, notice period, buyback window,
   redemption, reserve-insufficiency behaviour, and timelocked buyback updates.
-- `test/SecondaryMarketManager.t.sol`: venue registration, claim-exclusion
-  routing, and AMM reference-band logic.
+- `test/TransferVenueRegistry.t.sol`: venue registration, claim-exclusion
+  routing, settlement-asset policy, and AMM reference-band logic.
 - `test/SecondaryTradingVenue.t.sol`: escrow listings, secondary purchases,
   market-closure behaviour, inventory return, and venue recovery constraints.
+- `test/MatchingEngine.t.sol`: signed-order hashing, maker/taker execution,
+  fee accounting, nonce invalidation, trading halts, and blocked-order classes.
 - `test/SystemEmergencyController.t.sol`: coordinated emergency posture
   activation across token, sale, distributor, buyback, and secondary venue.
+- `test/ProductionArchitecture.t.sol`: timelock-owned deployment, central role
+  assignments, allowlist enforcement, migration coordination, and central
+  emergency-operator control.
 - `test/SystemLifecycle.t.sol`: end-to-end lifecycle flow across sale,
   secondary trading, distribution, redemption, and inventory state.
 - `test/SteamRevenueAnalytics.t.sol`: read-only analytics coverage for
@@ -292,9 +378,9 @@ checks:
 
 ## Current Validation
 
-- `forge build` passes.
-- `forge test -vv` passes.
-- `zsh script/validate-clean.sh` provides a clean local validation path without
-  Foundry's non-critical local-chain trace warning.
+- `forge build --offline` passes.
+- `forge test -q --offline` passes.
+- `zsh script/validate-clean.sh` provides a stable local validation path using
+  Foundry's offline mode.
 - The test suite is split into token, sale, distributor, buyback, analytics,
   and cross-module lifecycle layers.

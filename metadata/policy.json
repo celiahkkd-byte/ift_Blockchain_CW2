@@ -20,8 +20,8 @@
   },
   "market_infrastructure_policy": {
     "dex_rule": "DEX or OTC trading should be treated as external market infrastructure built on ERC-20 compatibility rather than as router logic hard-coded into the token contract.",
-    "venue_management_rule": "If a supported AMM or LP venue is used, SecondaryMarketManager may register that venue and mark it as excluded from claimable supply so pool inventory does not absorb revenue claims.",
-    "amm_reference_rule": "If a funded buyback price exists, SecondaryMarketManager may publish a reference AMM band around the buyback floor for explanation and venue support.",
+    "venue_management_rule": "If a supported AMM or LP venue is used, TransferVenueRegistry may register that venue and mark it as excluded from claimable supply so pool inventory does not absorb revenue claims.",
+    "amm_reference_rule": "If a funded buyback price exists, TransferVenueRegistry may publish a reference AMM band around the buyback floor for explanation and venue support.",
     "governance_rule": "Production ownership may be transferred to a multisig controller through the existing ownership-transfer process."
   },
   "buyback_policy": {

@@ -2,12 +2,16 @@
 pragma solidity ^0.8.24;
 
 import {BuybackVault} from "../contracts/BuybackVault.sol";
+import {MarketRiskControls} from "../contracts/MarketRiskControls.sol";
+import {MatchingEngine} from "../contracts/MatchingEngine.sol";
 import {PrimaryIssuancePool} from "../contracts/PrimaryIssuancePool.sol";
 import {RevenueDistributor} from "../contracts/RevenueDistributor.sol";
-import {SecondaryMarketManager} from "../contracts/SecondaryMarketManager.sol";
 import {SecondaryTradingVenue} from "../contracts/SecondaryTradingVenue.sol";
+import {SettlementRouter} from "../contracts/SettlementRouter.sol";
+import {SignedOrderBook} from "../contracts/SignedOrderBook.sol";
 import {SteamRevenueToken} from "../contracts/SteamRevenueToken.sol";
 import {SystemEmergencyController} from "../contracts/SystemEmergencyController.sol";
+import {TransferVenueRegistry} from "../contracts/TransferVenueRegistry.sol";
 import {SteamRevenueAnalytics} from "../contracts/analytics/SteamRevenueAnalytics.sol";
 
 interface Vm {
@@ -33,7 +37,26 @@ contract Deploy {
         string contractUri;
         string assetDocumentUri;
         string policyUri;
-        string marketAccessUri;
+        string transferVenuePolicyUri;
+        string marketPolicyUri;
+        address matchingEngineFeeRecipient;
+        uint256 matchingEngineMakerFeeBps;
+        uint256 matchingEngineTakerFeeBps;
+    }
+
+    struct DeploymentAddresses {
+        address tokenAddress;
+        address poolAddress;
+        address distributorAddress;
+        address vaultAddress;
+        address venueRegistryAddress;
+        address secondaryVenueAddress;
+        address emergencyControllerAddress;
+        address analyticsAddress;
+        address signedOrderBookAddress;
+        address marketRiskControlsAddress;
+        address settlementRouterAddress;
+        address matchingEngineAddress;
     }
 
     Vm internal constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
@@ -48,10 +71,17 @@ contract Deploy {
     );
     event DeploymentSummaryAux(
         address buybackVault,
-        address secondaryMarketManager,
+        address transferVenueRegistry,
         address secondaryTradingVenue,
         address systemEmergencyController,
         address analytics,
+        address deployer
+    );
+    event DeploymentSummaryMarket(
+        address signedOrderBook,
+        address marketRiskControls,
+        address settlementRouter,
+        address matchingEngine,
         address deployer
     );
 
@@ -59,62 +89,33 @@ contract Deploy {
         uint256 privateKey = VM.envUint("PRIVATE_KEY");
         address deployer = VM.addr(privateKey);
         _loadConfig();
-        address settlementToken = deploymentConfig.settlementTokenAddress;
-        address tokenAddress;
-        address poolAddress;
-        address distributorAddress;
-        address vaultAddress;
-        address marketManagerAddress;
-        address secondaryVenueAddress;
-        address emergencyControllerAddress;
-        address analyticsAddress;
+        DeploymentAddresses memory deployed;
 
         VM.startBroadcast(privateKey);
-
-        {
-            tokenAddress = address(_deployToken(deployer));
-            poolAddress = address(_deployPool(deployer, tokenAddress, settlementToken));
-            distributorAddress = address(_deployDistributor(deployer, tokenAddress, poolAddress, settlementToken));
-            vaultAddress = address(_deployBuybackVault(deployer, tokenAddress, settlementToken));
-            marketManagerAddress =
-                address(_deployMarketManager(deployer, tokenAddress, distributorAddress, vaultAddress, settlementToken));
-            secondaryVenueAddress = address(_deploySecondaryVenue(deployer, tokenAddress, settlementToken));
-            emergencyControllerAddress =
-                address(_deployEmergencyController(deployer, tokenAddress, poolAddress, distributorAddress, vaultAddress, secondaryVenueAddress));
-            analyticsAddress = address(_deployAnalytics(tokenAddress, poolAddress, distributorAddress, vaultAddress));
-
-            _configureSecondaryMarket(
-                SteamRevenueToken(tokenAddress),
-                RevenueDistributor(distributorAddress),
-                SecondaryMarketManager(marketManagerAddress),
-                SecondaryTradingVenue(secondaryVenueAddress),
-                settlementToken
-            );
-            _configureEmergencyController(
-                SteamRevenueToken(tokenAddress),
-                PrimaryIssuancePool(poolAddress),
-                RevenueDistributor(distributorAddress),
-                BuybackVault(vaultAddress),
-                SecondaryTradingVenue(secondaryVenueAddress),
-                emergencyControllerAddress
-            );
-
-            if (deploymentConfig.saleInventory > 0 && deploymentConfig.treasuryAddress == deployer) {
-                SteamRevenueToken(tokenAddress).releaseTreasuryInventory(
-                    poolAddress, deploymentConfig.saleInventory, "Initial primary sale tranche"
-                );
-            }
-        }
+        deployed = _deployAndConfigureSystem(deployer);
 
         VM.stopBroadcast();
 
-        emit DeploymentSummaryCore(settlementToken, tokenAddress, poolAddress, distributorAddress, deployer);
+        emit DeploymentSummaryCore(
+            deploymentConfig.settlementTokenAddress,
+            deployed.tokenAddress,
+            deployed.poolAddress,
+            deployed.distributorAddress,
+            deployer
+        );
         emit DeploymentSummaryAux(
-            vaultAddress,
-            marketManagerAddress,
-            secondaryVenueAddress,
-            emergencyControllerAddress,
-            analyticsAddress,
+            deployed.vaultAddress,
+            deployed.venueRegistryAddress,
+            deployed.secondaryVenueAddress,
+            deployed.emergencyControllerAddress,
+            deployed.analyticsAddress,
+            deployer
+        );
+        emit DeploymentSummaryMarket(
+            deployed.signedOrderBookAddress,
+            deployed.marketRiskControlsAddress,
+            deployed.settlementRouterAddress,
+            deployed.matchingEngineAddress,
             deployer
         );
     }
@@ -132,13 +133,120 @@ contract Deploy {
         deploymentConfig.contractUri = VM.envString("CONTRACT_URI");
         deploymentConfig.assetDocumentUri = VM.envString("ASSET_DOCUMENT_URI");
         deploymentConfig.policyUri = VM.envString("POLICY_URI");
-        deploymentConfig.marketAccessUri = VM.envString("MARKET_ACCESS_URI");
+        deploymentConfig.transferVenuePolicyUri = VM.envString("TRANSFER_VENUE_POLICY_URI");
+        deploymentConfig.marketPolicyUri = VM.envString("MARKET_POLICY_URI");
+        deploymentConfig.matchingEngineFeeRecipient = VM.envAddress("MATCHING_ENGINE_FEE_RECIPIENT");
+        deploymentConfig.matchingEngineMakerFeeBps = VM.envUint("MATCHING_ENGINE_MAKER_FEE_BPS");
+        deploymentConfig.matchingEngineTakerFeeBps = VM.envUint("MATCHING_ENGINE_TAKER_FEE_BPS");
 
         require(deploymentConfig.settlementTokenAddress != address(0), "settlement token=0");
         require(deploymentConfig.treasuryAddress != address(0), "treasury=0");
         require(deploymentConfig.proceedsRecipient != address(0), "proceeds recipient=0");
+        require(deploymentConfig.revenueOperator != address(0), "revenue operator=0");
         require(deploymentConfig.residualRevenueRecipient != address(0), "residual recipient=0");
+        require(deploymentConfig.matchingEngineFeeRecipient != address(0), "fee recipient=0");
+        require(deploymentConfig.tokenInitialSupply != 0, "token supply=0");
         require(deploymentConfig.saleInventory <= deploymentConfig.tokenInitialSupply, "sale inventory too large");
+        require(deploymentConfig.tokenPrice != 0, "token price=0");
+        require(bytes(deploymentConfig.assetReference).length != 0, "asset reference empty");
+        require(bytes(deploymentConfig.contractUri).length != 0, "contract uri empty");
+        require(bytes(deploymentConfig.assetDocumentUri).length != 0, "asset document uri empty");
+        require(bytes(deploymentConfig.policyUri).length != 0, "policy uri empty");
+        require(bytes(deploymentConfig.transferVenuePolicyUri).length != 0, "transfer venue policy uri empty");
+        require(bytes(deploymentConfig.marketPolicyUri).length != 0, "market policy uri empty");
+        if (
+            deploymentConfig.matchingEngineMakerFeeBps > 0 || deploymentConfig.matchingEngineTakerFeeBps > 0
+        ) {
+            require(deploymentConfig.matchingEngineFeeRecipient != address(0), "fee recipient=0");
+        }
+    }
+
+    function _deployAndConfigureSystem(address deployer) internal returns (DeploymentAddresses memory deployed) {
+        deployed.tokenAddress = address(_deployToken(deployer));
+        deployed.poolAddress = address(
+            _deployPool(deployer, deployed.tokenAddress, deploymentConfig.settlementTokenAddress)
+        );
+        deployed.distributorAddress = address(
+            _deployDistributor(
+                deployer, deployed.tokenAddress, deployed.poolAddress, deploymentConfig.settlementTokenAddress
+            )
+        );
+        deployed.vaultAddress = address(
+            _deployBuybackVault(deployer, deployed.tokenAddress, deploymentConfig.settlementTokenAddress)
+        );
+        deployed.venueRegistryAddress = address(
+            _deployVenueRegistry(
+                deployer,
+                deployed.tokenAddress,
+                deployed.distributorAddress,
+                deployed.vaultAddress,
+                deploymentConfig.settlementTokenAddress
+            )
+        );
+        deployed.secondaryVenueAddress = address(
+            _deploySecondaryVenue(deployer, deployed.tokenAddress, deploymentConfig.settlementTokenAddress)
+        );
+        deployed.emergencyControllerAddress = address(
+            _deployEmergencyController(
+                deployer,
+                deployed.tokenAddress,
+                deployed.poolAddress,
+                deployed.distributorAddress,
+                deployed.vaultAddress,
+                deployed.secondaryVenueAddress
+            )
+        );
+        deployed.signedOrderBookAddress = address(_deploySignedOrderBook(deployer));
+        deployed.marketRiskControlsAddress = address(
+            _deployMarketRiskControls(deployer, deploymentConfig.settlementTokenAddress)
+        );
+        deployed.settlementRouterAddress = address(_deploySettlementRouter(deployer));
+        deployed.matchingEngineAddress = address(
+            _deployMatchingEngine(
+                deployer,
+                deployed.signedOrderBookAddress,
+                deployed.settlementRouterAddress,
+                deployed.marketRiskControlsAddress
+            )
+        );
+        deployed.analyticsAddress = address(
+            _deployAnalytics(
+                deployed.tokenAddress, deployed.poolAddress, deployed.distributorAddress, deployed.vaultAddress
+            )
+        );
+
+        _configureTransferVenues(
+            SteamRevenueToken(deployed.tokenAddress),
+            RevenueDistributor(deployed.distributorAddress),
+            TransferVenueRegistry(deployed.venueRegistryAddress),
+            SecondaryTradingVenue(deployed.secondaryVenueAddress),
+            MatchingEngine(deployed.matchingEngineAddress),
+            deploymentConfig.settlementTokenAddress,
+            deploymentConfig.transferVenuePolicyUri,
+            deploymentConfig.marketPolicyUri
+        );
+        _configureSignedOrderStack(
+            SignedOrderBook(deployed.signedOrderBookAddress),
+            MarketRiskControls(deployed.marketRiskControlsAddress),
+            SettlementRouter(deployed.settlementRouterAddress),
+            MatchingEngine(deployed.matchingEngineAddress)
+        );
+        _configureEmergencyController(
+            SteamRevenueToken(deployed.tokenAddress),
+            PrimaryIssuancePool(deployed.poolAddress),
+            RevenueDistributor(deployed.distributorAddress),
+            BuybackVault(deployed.vaultAddress),
+            SecondaryTradingVenue(deployed.secondaryVenueAddress),
+            MarketRiskControls(deployed.marketRiskControlsAddress),
+            MatchingEngine(deployed.matchingEngineAddress),
+            deployed.emergencyControllerAddress
+        );
+
+        if (deploymentConfig.saleInventory > 0 && deploymentConfig.treasuryAddress == deployer) {
+            SteamRevenueToken(deployed.tokenAddress).releaseTreasuryInventory(
+                deployed.poolAddress, deploymentConfig.saleInventory, "Initial primary sale tranche"
+            );
+        }
     }
 
     function _deployToken(address deployer) internal returns (SteamRevenueToken token) {
@@ -185,20 +293,20 @@ contract Deploy {
         vault = new BuybackVault(deployer, tokenAddress, settlementToken);
     }
 
-    function _deployMarketManager(
+    function _deployVenueRegistry(
         address deployer,
         address tokenAddress,
         address distributorAddress,
         address vaultAddress,
         address settlementToken
-    ) internal returns (SecondaryMarketManager marketManager) {
-        marketManager = new SecondaryMarketManager(
+    ) internal returns (TransferVenueRegistry venueRegistry) {
+        venueRegistry = new TransferVenueRegistry(
             deployer,
             tokenAddress,
             distributorAddress,
             vaultAddress,
             settlementToken,
-            deploymentConfig.marketAccessUri
+            deploymentConfig.transferVenuePolicyUri
         );
     }
 
@@ -207,6 +315,36 @@ contract Deploy {
         returns (SecondaryTradingVenue secondaryVenue)
     {
         secondaryVenue = new SecondaryTradingVenue(deployer, tokenAddress, settlementToken);
+    }
+
+    function _deploySignedOrderBook(address deployer) internal returns (SignedOrderBook orderBook) {
+        orderBook = new SignedOrderBook(deployer);
+    }
+
+    function _deployMarketRiskControls(address deployer, address settlementToken)
+        internal
+        returns (MarketRiskControls riskControls)
+    {
+        riskControls = new MarketRiskControls(deployer, settlementToken, deploymentConfig.marketPolicyUri);
+    }
+
+    function _deploySettlementRouter(address deployer) internal returns (SettlementRouter settlementRouter) {
+        settlementRouter = new SettlementRouter(deployer);
+    }
+
+    function _deployMatchingEngine(
+        address deployer,
+        address orderBookAddress,
+        address settlementRouterAddress,
+        address riskControlsAddress
+    ) internal returns (MatchingEngine matchingEngine) {
+        matchingEngine = new MatchingEngine(
+            deployer,
+            orderBookAddress,
+            settlementRouterAddress,
+            riskControlsAddress,
+            deploymentConfig.matchingEngineFeeRecipient
+        );
     }
 
     function _deployEmergencyController(
@@ -236,25 +374,54 @@ contract Deploy {
         analytics = new SteamRevenueAnalytics(tokenAddress, poolAddress, distributorAddress, vaultAddress);
     }
 
-    function _configureSecondaryMarket(
+    function _configureTransferVenues(
         SteamRevenueToken token,
         RevenueDistributor distributor,
-        SecondaryMarketManager marketManager,
+        TransferVenueRegistry venueRegistry,
         SecondaryTradingVenue secondaryVenue,
-        address settlementToken
+        MatchingEngine matchingEngine,
+        address settlementToken,
+        string memory secondaryVenuePolicyUri,
+        string memory matchingEnginePolicyUri
     ) internal {
         token.proposeRevenueDistributor(address(distributor));
         distributor.acceptTokenBinding();
-        distributor.setSecondaryMarketAdmin(address(marketManager));
-        marketManager.configureVenue(
+        distributor.setVenueRegistryAdmin(address(venueRegistry));
+        venueRegistry.registerVenue(
             address(secondaryVenue),
-            SecondaryMarketManager.VenueKind.ORDERBOOK,
+            TransferVenueRegistry.VenueKind.ORDERBOOK,
             true,
             true,
             settlementToken,
             0,
             0,
-            0
+            0,
+            secondaryVenuePolicyUri
+        );
+        venueRegistry.registerVenue(
+            address(matchingEngine),
+            TransferVenueRegistry.VenueKind.ORDERBOOK,
+            true,
+            false,
+            settlementToken,
+            0,
+            0,
+            0,
+            matchingEnginePolicyUri
+        );
+    }
+
+    function _configureSignedOrderStack(
+        SignedOrderBook orderBook,
+        MarketRiskControls riskControls,
+        SettlementRouter settlementRouter,
+        MatchingEngine matchingEngine
+    ) internal {
+        orderBook.setMatchingEngine(address(matchingEngine));
+        settlementRouter.setMatchingEngine(address(matchingEngine));
+        riskControls.setSettlementAssetAllowed(deploymentConfig.settlementTokenAddress, true);
+        matchingEngine.setFeeModel(
+            deploymentConfig.matchingEngineMakerFeeBps, deploymentConfig.matchingEngineTakerFeeBps
         );
     }
 
@@ -264,6 +431,8 @@ contract Deploy {
         RevenueDistributor distributor,
         BuybackVault vault,
         SecondaryTradingVenue secondaryVenue,
+        MarketRiskControls riskControls,
+        MatchingEngine matchingEngine,
         address emergencyControllerAddress
     ) internal {
         token.setPauseGuardian(emergencyControllerAddress);
@@ -271,5 +440,10 @@ contract Deploy {
         distributor.setEmergencyGuardian(emergencyControllerAddress);
         vault.setEmergencyGuardian(emergencyControllerAddress);
         secondaryVenue.setEmergencyGuardian(emergencyControllerAddress);
+        riskControls.setEmergencyGuardian(emergencyControllerAddress);
+        matchingEngine.setEmergencyGuardian(emergencyControllerAddress);
+        SystemEmergencyController(emergencyControllerAddress).setAdvancedMarketStack(
+            address(matchingEngine), address(riskControls)
+        );
     }
 }

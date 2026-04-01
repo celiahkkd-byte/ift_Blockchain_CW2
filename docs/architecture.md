@@ -14,10 +14,34 @@ tokenised revenue-right system with:
 - a separate primary-sale contract,
 - a separate revenue-distribution contract,
 - a separate buyback-reserve contract,
+- a central timelock governance layer,
+- a central role registry,
+- a migration-coordination layer,
 - a deployable secondary-market execution venue,
 - a separate secondary-market venue-management contract,
 - explicit treasury-inventory discipline,
 - and a read-only analytics layer for lifecycle inspection.
+
+## 1A. Governance Assumption and Trust Boundary
+
+The production trust model is not "any timelock deployment is sufficient".
+Instead, the architecture assumes:
+
+- `CoreTimelock.owner()` is a multisig or another governed control contract,
+- a single-EOA timelock owner is non-production,
+- proposer / executor / canceller roles are intentionally assigned and audited,
+- all core stateful modules remain owned by the timelock,
+- bootstrap configuration is queued and executed through the timelock rather
+  than applied directly by a deployer wallet.
+
+This means the deployment boundary is part of the architecture, not an external
+footnote. The repository now includes:
+
+- `script/DeployGovernedSystem.s.sol` for timelock-owned deployment from
+  genesis,
+- timelock batch bootstrap scripts for post-deployment wiring,
+- and a governance-posture verifier script that rejects EOA timelock owners and
+  mismatched module ownership.
 
 ## 2. Contract Responsibilities
 
@@ -30,6 +54,7 @@ Primary responsibilities:
 - treasury designation and treasury-inventory release,
 - queued treasury-address changes after inventory migration,
 - metadata and URI anchoring,
+- optional transfer restrictions through a central role registry,
 - pause and burn,
 - treasury migration discipline,
 - timelocked unsupported-token recovery for non-core assets,
@@ -49,6 +74,7 @@ Primary responsibilities:
 - sale-pool inventory custody,
 - token pricing,
 - purchase and purchase-exact logic,
+- optional investor allowlist enforcement,
 - routing primary-sale proceeds,
 - open / close sale controls.
 - timelocked unsupported-token recovery for non-core assets.
@@ -68,6 +94,7 @@ Primary responsibilities:
   stay within safe accounting bounds,
 - distribution snapshots and records,
 - holder claims,
+- migration freeze controls for deposits and claims,
 - excluding treasury and sale-pool inventory from claimable circulating supply,
 - optionally excluding supported secondary-market venue inventory from
   claimable circulating supply when LP or pool addresses are intentionally
@@ -91,6 +118,7 @@ Primary responsibilities:
 - notice period,
 - buyback window,
 - redemption against reserve,
+- migration freeze controls for funding and redemption,
 - queued governance updates for price, notice period, and window changes,
 - timelocked unsupported-token recovery for non-core assets.
 
@@ -103,6 +131,7 @@ Primary responsibilities:
   chosen proceeds wallet,
 - support partial or full secondary purchases,
 - keep listed inventory explicit on-chain through `activeListingInventory`,
+- support explicit migration closure through the migration coordinator,
 - enforce market close controls without touching the core token, distributor,
   or buyback balances,
 - recover only unsupported third-party tokens or untracked product inventory.
@@ -114,17 +143,81 @@ Not responsible for:
 - buyback reserve custody,
 - AMM policy and venue metadata.
 
-### `SecondaryMarketManager`
+### `TransferVenueRegistry`
 
 Primary responsibilities:
 
 - register supported on-chain secondary-market venues,
-- store venue configuration for AMM-style liquidity,
+- whitelist settlement assets for supported venues,
+- store venue configuration for orderbook and AMM-style liquidity,
 - mark supported venue addresses as excluded from claimable supply,
+- deprecate venues without deleting on-chain policy history,
 - expose a reference AMM configuration based on the settlement token and the
   current buyback floor,
-- keep secondary-market policy separate from the token, distributor, and
+- keep transfer-venue policy separate from the token, distributor, and
   buyback contracts.
+
+### `SignedOrderBook`
+
+Primary responsibilities:
+
+- define the EIP-712 order domain and order hash,
+- validate maker signatures,
+- track cumulative partial fills,
+- support nonce cancellation and minimum-valid-nonce invalidation,
+- keep signed-order state separate from settlement execution.
+
+### `MatchingEngine`
+
+Primary responsibilities:
+
+- validate maker/taker price compatibility,
+- enforce maker-fee caps and protocol fee settings,
+- route valid matches into the settlement router,
+- support partial fills without venue custody,
+- support explicit market closure through emergency or migration controls.
+
+Launch-boundary note:
+
+- settlement notional is rounded up before fee math is applied,
+- fee math is then applied to the rounded notional using integer basis-point
+  division,
+- changed fee policy, changed invalid-order-class policy, or changed
+  settlement-asset policy can therefore make a previously signed order become
+  non-executable at execution time.
+
+### `SettlementRouter`
+
+Primary responsibilities:
+
+- move product tokens directly from seller to buyer,
+- move settlement tokens directly from buyer to seller and fee recipient,
+- keep matched trades non-custodial,
+- reject unsupported fee-on-transfer behaviour through exact-balance checks.
+
+Launch-boundary note:
+
+- the router is fail-closed for balance-delta mismatches,
+- it does not preserve partial settlement when one transfer leg fails,
+- it assumes the settlement asset's smallest unit is the economically relevant
+  rounding boundary.
+
+### `MarketRiskControls`
+
+Primary responsibilities:
+
+- whitelist supported settlement assets for the signed-order path,
+- block invalid order classes,
+- enforce a global fee ceiling,
+- halt the signed-order market during incidents.
+
+Launch-boundary note:
+
+- policy is checked at execution time, not at signature time,
+- halting the market does not auto-cancel existing off-chain orders,
+- disabling an order class or removing a settlement asset leaves queued intent
+  off-chain but makes affected orders non-executable until makers re-sign under
+  the new policy or explicitly cancel.
 
 ### `SteamRevenueAnalytics`
 
@@ -141,12 +234,45 @@ does not depend on it to issue tokens, process claims, or execute buybacks.
 Because it aggregates multiple module reads, production front ends may prefer
 off-chain batching or Multicall3-style aggregation.
 
+### `CoreTimelock`
+
+Primary responsibilities:
+
+- hold ownership of core modules in a governed deployment,
+- queue and execute high-risk calls after a minimum delay,
+- separate proposal and execution from immediate admin actions,
+- provide a single execution path for governance-controlled module binding and
+  policy changes.
+
+### `RoleManager`
+
+Primary responsibilities:
+
+- maintain central role assignments for admins, guardians, operators, and
+  allowlist participants,
+- separate compliance and operational authority from module ownership,
+- let product modules query one role source instead of duplicating
+  responsibility across each contract.
+
+### `MigrationCoordinator`
+
+Primary responsibilities:
+
+- register active modules by type,
+- mark legacy modules as deprecated,
+- publish successor modules and cut-off times,
+- emit migration events for front ends, operators, and auditors,
+- push coordinated migration freeze signals into sale, revenue, buyback,
+  custodial-venue, and matching-engine layers.
+- expose the active module source and a migration finalisation point so front
+  ends can distinguish live modules from legacy reconciled modules.
+
 ### `SystemEmergencyController`
 
 Primary responsibilities:
 
 - coordinate named emergency postures across the token, sale, distribution,
-  buyback, and secondary-market execution layers,
+  buyback, custodial secondary-venue, and signed-order execution layers,
 - let a designated emergency actor trigger a coherent response to a settlement
   incident, venue incident, cash-flow incident, or full-stop event,
 - keep emergency orchestration separate from asset custody and routine
@@ -183,6 +309,24 @@ Not responsible for:
    supply.
 6. Holders later call `claimRevenue()`.
 
+### Governance Path
+
+1. `CoreTimelock` owns the core product modules in the governed deployment
+   model.
+2. High-risk calls are scheduled and only become executable after the timelock
+   delay.
+3. `RoleManager`, `MigrationCoordinator`, and module-level owner functions are
+   all updated through that delayed execution path.
+
+### Role and Compliance Path
+
+1. `RoleManager` stores operational roles such as metadata admin, reserve
+   manager, and emergency operator.
+2. It can also store compliance roles such as eligible investor and
+   allowlist-bypass assignments.
+3. `SteamRevenueToken` and `PrimaryIssuancePool` can optionally enforce those
+   roles on transfers and purchases.
+
 ### Buyback / Redemption Path
 
 1. The issuer transfers settlement tokens into `BuybackVault`.
@@ -203,17 +347,29 @@ Not responsible for:
 5. If the venue is registered as claim-excluded, listed inventory stays outside
    claimable supply while escrowed.
 
+### Signed-Order Market Path
+
+1. The issuer may deploy `SignedOrderBook`, `MatchingEngine`,
+   `SettlementRouter`, and `MarketRiskControls`.
+2. A maker signs an off-chain order and approves `SettlementRouter` for the
+   relevant asset leg.
+3. A taker approves `SettlementRouter` for the counter-asset leg.
+4. The taker calls `MatchingEngine.executeOrder(...)`.
+5. `SignedOrderBook` validates the signature and updates fill state.
+6. `SettlementRouter` settles directly between the two counterparties without
+   resting venue custody.
+
 ### Secondary-Market Governance Path
 
-1. The issuer may deploy `SecondaryMarketManager`.
-2. The distributor owner designates it as `secondaryMarketAdmin`.
+1. The issuer may deploy `TransferVenueRegistry`.
+2. The distributor owner designates it as `venueRegistryAdmin`.
 3. `SecondaryTradingVenue` or a supported AMM venue is registered through the
-   manager.
+   registry.
 4. If a venue should not absorb claimable revenue, it is marked as excluded
    from claimable supply.
-5. Trading then occurs through the deployable orderbook venue or the supported
-   external venue while the distributor continues to reserve claims for
-   circulating investor-held balances only.
+5. Trading then occurs through the custodial listing venue, the signed-order
+   path, or the supported external venue while the distributor continues to
+   reserve claims for circulating investor-held balances only.
 
 ### Coordinated Emergency Path
 
@@ -224,6 +380,57 @@ Not responsible for:
    sequence of ad hoc role actions.
 4. Module resumption remains a governed operational step rather than an
    automatic on-chain unfreeze.
+
+### Migration Path
+
+1. `MigrationCoordinator` registers the active module for each core module
+   type.
+2. When a replacement is needed, the old module is marked deprecated and a
+   successor plus cut-off time are published on-chain.
+3. The coordinator can then freeze new deposits, new claims, new sale
+   purchases, or new venue activity in the old module.
+4. Off-chain operators reconcile balances and direct users toward the
+   successor module recorded on-chain.
+5. `moduleLifecycleState(...)` and `moduleLifecycleFacts(...)` expose whether a
+   module is active, standby, deprecated pre-cutoff, deprecated post-cutoff, or
+   finalized legacy state.
+6. `moduleOperationPolicy(...)` exposes the expected protocol mode for the
+   legacy module and whether the contract still accepts fresh economic ingress
+   or only residual unwind behaviour.
+7. `migrationURI` is the authoritative migration-plan artifact; `completionURI`
+   is the authoritative reconciliation / completion artifact published at
+   `finalizeMigration(...)`.
+
+The migration path is therefore a state machine rather than a vague admin
+gesture:
+
+- `ACTIVE`: normal routed write target,
+- `DEPRECATED_PRE_CUTOFF`: legacy module with ingress frozen and successor
+  disclosed,
+- `DEPRECATED_POST_CUTOFF`: legacy module after cut-off; unwind and
+  reconciliation only,
+- `FINALIZED_LEGACY`: historical source only after explicit reconciliation
+  finalization.
+
+Module-specific freeze flags sit underneath that state machine. They define
+which calls revert during migration:
+
+- `PrimaryIssuancePool`: new sale entry should revert once migration close is
+  active,
+- `RevenueDistributor`: deposits and/or claims should revert according to the
+  selected migration freeze flags,
+- `BuybackVault`: reserve funding and/or redemption should revert according to
+  migration freeze flags,
+- `SecondaryTradingVenue`: new listings and purchases should revert while seller
+  unwind paths may remain available,
+- `MatchingEngine`: new executions should revert while order cancellation and
+  nonce invalidation remain available to revoke stale intent.
+
+That distinction is now machine-readable. A deprecated module can therefore be
+both:
+
+- in an `UNWIND_ONLY` or `RECONCILIATION_ONLY` protocol mode, and
+- flagged as misconfigured if its legacy contract still accepts fresh ingress.
 
 ## 4. Inventory States
 
@@ -389,6 +596,15 @@ Practical implication:
   admin behaviors still create product-level operational risk,
 - a settlement-token incident should trigger a coordinated defensive posture
   rather than be treated as a normal operating condition.
+
+For the market stack specifically, this also means:
+
+- settlement-asset policy changes are not grandfathered for already signed
+  orders,
+- changing or removing a settlement asset can strand off-chain order intent even
+  though it does not trap non-custodial inventory,
+- operators should expect to halt, cancel, and re-price stale liquidity rather
+  than rely on silent continuity across policy changes.
 
 ## 8. Physical Liquidity Separation
 

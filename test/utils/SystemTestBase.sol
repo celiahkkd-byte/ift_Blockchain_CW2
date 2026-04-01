@@ -2,19 +2,25 @@
 pragma solidity ^0.8.24;
 
 import {BuybackVault} from "../../contracts/BuybackVault.sol";
+import {MarketRiskControls} from "../../contracts/MarketRiskControls.sol";
+import {MatchingEngine} from "../../contracts/MatchingEngine.sol";
 import {MockStablecoin} from "../../contracts/mocks/MockStablecoin.sol";
 import {PrimaryIssuancePool} from "../../contracts/PrimaryIssuancePool.sol";
 import {RevenueDistributor} from "../../contracts/RevenueDistributor.sol";
-import {SecondaryMarketManager} from "../../contracts/SecondaryMarketManager.sol";
 import {SecondaryTradingVenue} from "../../contracts/SecondaryTradingVenue.sol";
+import {SettlementRouter} from "../../contracts/SettlementRouter.sol";
+import {SignedOrderBook} from "../../contracts/SignedOrderBook.sol";
 import {SteamRevenueToken} from "../../contracts/SteamRevenueToken.sol";
 import {SystemEmergencyController} from "../../contracts/SystemEmergencyController.sol";
+import {TransferVenueRegistry} from "../../contracts/TransferVenueRegistry.sol";
 import {SteamRevenueAnalytics} from "../../contracts/analytics/SteamRevenueAnalytics.sol";
 
 interface Vm {
+    function addr(uint256 privateKey) external returns (address keyAddr);
     function prank(address newSender) external;
     function startPrank(address newSender) external;
     function stopPrank() external;
+    function sign(uint256 privateKey, bytes32 digest) external returns (uint8 v, bytes32 r, bytes32 s);
     function warp(uint256 newTimestamp) external;
     function label(address account, string calldata newLabel) external;
 }
@@ -88,7 +94,8 @@ contract SystemTestBase is TestBase {
     string internal constant CONTRACT_URI = "ipfs://steam/contract.json";
     string internal constant ASSET_DOCUMENT_URI = "ipfs://steam/asset.json";
     string internal constant POLICY_URI = "ipfs://steam/policy.json";
-    string internal constant MARKET_ACCESS_URI = "ipfs://steam/market-access.json";
+    string internal constant TRANSFER_VENUE_POLICY_URI = "ipfs://steam/market-access.json";
+    string internal constant MARKET_POLICY_URI = "ipfs://steam/signed-order-market.json";
     string internal constant REPORT_URI = "ipfs://steam/reports/2026-04.json";
 
     bytes32 internal constant REPORT_HASH = keccak256("2026-04-report");
@@ -99,8 +106,12 @@ contract SystemTestBase is TestBase {
     PrimaryIssuancePool internal pool;
     RevenueDistributor internal distributor;
     BuybackVault internal vault;
-    SecondaryMarketManager internal marketManager;
+    TransferVenueRegistry internal venueRegistry;
     SecondaryTradingVenue internal secondaryVenue;
+    SignedOrderBook internal marketOrderBook;
+    MarketRiskControls internal marketRiskControls;
+    SettlementRouter internal marketSettlementRouter;
+    MatchingEngine internal marketMatchingEngine;
     SystemEmergencyController internal emergencyController;
     SteamRevenueAnalytics internal analytics;
 
@@ -149,13 +160,13 @@ contract SystemTestBase is TestBase {
         distributor =
             new RevenueDistributor(address(this), address(token), address(pool), address(stable), OPERATOR, TREASURY);
         vault = new BuybackVault(address(this), address(token), address(stable));
-        marketManager = new SecondaryMarketManager(
+        venueRegistry = new TransferVenueRegistry(
             address(this),
             address(token),
             address(distributor),
             address(vault),
             address(stable),
-            MARKET_ACCESS_URI
+            TRANSFER_VENUE_POLICY_URI
         );
         secondaryVenue = new SecondaryTradingVenue(address(this), address(token), address(stable));
         emergencyController = new SystemEmergencyController(
@@ -165,6 +176,16 @@ contract SystemTestBase is TestBase {
             address(distributor),
             address(vault),
             address(secondaryVenue)
+        );
+        marketOrderBook = new SignedOrderBook(address(this));
+        marketRiskControls = new MarketRiskControls(address(this), address(stable), MARKET_POLICY_URI);
+        marketSettlementRouter = new SettlementRouter(address(this));
+        marketMatchingEngine = new MatchingEngine(
+            address(this),
+            address(marketOrderBook),
+            address(marketSettlementRouter),
+            address(marketRiskControls),
+            TREASURY
         );
         analytics = new SteamRevenueAnalytics(address(token), address(pool), address(distributor), address(vault));
 
@@ -177,16 +198,34 @@ contract SystemTestBase is TestBase {
         distributor.setEmergencyGuardian(address(emergencyController));
         vault.setEmergencyGuardian(address(emergencyController));
         secondaryVenue.setEmergencyGuardian(address(emergencyController));
-        distributor.setSecondaryMarketAdmin(address(marketManager));
-        marketManager.configureVenue(
+        marketOrderBook.setMatchingEngine(address(marketMatchingEngine));
+        marketSettlementRouter.setMatchingEngine(address(marketMatchingEngine));
+        marketMatchingEngine.setFeeModel(100, 50);
+        marketMatchingEngine.setEmergencyGuardian(address(emergencyController));
+        marketRiskControls.setEmergencyGuardian(address(emergencyController));
+        emergencyController.setAdvancedMarketStack(address(marketMatchingEngine), address(marketRiskControls));
+        distributor.setVenueRegistryAdmin(address(venueRegistry));
+        venueRegistry.registerVenue(
             address(secondaryVenue),
-            SecondaryMarketManager.VenueKind.ORDERBOOK,
+            TransferVenueRegistry.VenueKind.ORDERBOOK,
             true,
             true,
             address(stable),
             0,
             0,
-            0
+            0,
+            "ipfs://steam/venues/secondary-trading-venue.json"
+        );
+        venueRegistry.registerVenue(
+            address(marketMatchingEngine),
+            TransferVenueRegistry.VenueKind.ORDERBOOK,
+            true,
+            false,
+            address(stable),
+            0,
+            0,
+            0,
+            MARKET_POLICY_URI
         );
 
         VM.label(address(stable), "settlement-token");
@@ -195,8 +234,12 @@ contract SystemTestBase is TestBase {
         VM.label(address(pool), "primary-issuance-pool");
         VM.label(address(distributor), "revenue-distributor");
         VM.label(address(vault), "buyback-vault");
-        VM.label(address(marketManager), "secondary-market-manager");
+        VM.label(address(venueRegistry), "transfer-venue-registry");
         VM.label(address(secondaryVenue), "secondary-trading-venue");
+        VM.label(address(marketOrderBook), "signed-order-book");
+        VM.label(address(marketRiskControls), "market-risk-controls");
+        VM.label(address(marketSettlementRouter), "market-settlement-router");
+        VM.label(address(marketMatchingEngine), "matching-engine");
         VM.label(address(emergencyController), "system-emergency-controller");
         VM.label(address(analytics), "analytics");
 

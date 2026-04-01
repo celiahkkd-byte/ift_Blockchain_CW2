@@ -2,7 +2,8 @@
 pragma solidity ^0.8.24;
 
 abstract contract TimelockedRecovery {
-    uint256 public constant DEFAULT_RECOVERY_DELAY = 1 days;
+    uint256 public constant MINIMUM_RECOVERY_DELAY = 1 days;
+    uint256 public constant DEFAULT_RECOVERY_DELAY = 3 days;
 
     struct RecoveryRequest {
         address tokenAddress;
@@ -47,7 +48,7 @@ abstract contract TimelockedRecovery {
     }
 
     function _setRecoveryDelay(uint256 newDelay) internal {
-        require(newDelay > 0, "delay=0");
+        require(newDelay >= MINIMUM_RECOVERY_DELAY, "delay too short");
         emit RecoveryDelayUpdated(recoveryDelay, newDelay);
         recoveryDelay = newDelay;
     }

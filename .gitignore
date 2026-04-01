@@ -1,7 +1,19 @@
-.DS_Store
+# Local environment
 .env
+
+# OS/editor noise
+.DS_Store
+
+# Build / cache / deployment artifacts
 artifacts/
 cache/
-node_modules/
 out/
 broadcast/
+
+# Temporary local files
+*.tmp
+foundry.toml.tmp
+
+# Local-only working content
+_local_skills/
+essay/
