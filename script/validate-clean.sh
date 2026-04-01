@@ -6,7 +6,12 @@ source "$SCRIPT_DIR/common.sh"
 
 enter_project_root
 
+forge_args=()
+if env_var_is_true "${FOUNDRY_OFFLINE:-true}"; then
+  forge_args+=(--offline)
+fi
+
 log_step "Building contracts"
-run_forge build --offline
+run_forge build "${forge_args[@]}"
 log_step "Running full test suite"
-RUST_LOG=error run_forge test -q --offline
+RUST_LOG=error run_forge test -q "${forge_args[@]}"
