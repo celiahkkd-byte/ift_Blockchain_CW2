@@ -20,6 +20,9 @@ jobs:
         with:
           version: stable
 
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
       - name: Run clean local validation
         run: zsh script/validate-clean.sh
 
