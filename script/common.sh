@@ -67,6 +67,21 @@ resolve_cast_bin() {
   return 1
 }
 
+resolve_curl_bin() {
+  if command -v curl >/dev/null 2>&1; then
+    command -v curl
+    return 0
+  fi
+
+  if [[ -x /usr/bin/curl ]]; then
+    echo /usr/bin/curl
+    return 0
+  fi
+
+  echo "curl not found in PATH and /usr/bin/curl is unavailable." >&2
+  return 1
+}
+
 run_forge() {
   local forge_bin="${FORGE_BIN:-$(resolve_forge_bin)}"
   "$forge_bin" "$@"
@@ -75,6 +90,11 @@ run_forge() {
 run_cast() {
   local cast_bin="${CAST_BIN:-$(resolve_cast_bin)}"
   "$cast_bin" "$@"
+}
+
+run_curl() {
+  local curl_bin="${CURL_BIN:-$(resolve_curl_bin)}"
+  "$curl_bin" "$@"
 }
 
 run_forge_script() {
@@ -129,6 +149,7 @@ env_value_looks_like_placeholder() {
   [[ "$lowered" == *"replace_with"* \
     || "$lowered" == *"your-testnet-rpc"* \
     || "$lowered" == *"example"* \
+    || "$lowered" == *"project_metadata_cid"* \
     || "$lowered" == *"contract_metadata_cid"* \
     || "$lowered" == *"asset_metadata_cid"* \
     || "$lowered" == *"policy_metadata_cid"* \
@@ -155,7 +176,7 @@ require_private_key_env_var() {
   require_env_vars "$var_name"
 
   local value="${(P)var_name}"
-  if [[ ! "$value" == 0x[[:xdigit:]]## ]] || (( ${#value} != 66 )); then
+  if [[ ! "$value" =~ '^0x[[:xdigit:]]{64}$' ]]; then
     fail "$var_name must be a 32-byte hex private key."
   fi
   if [[ "$value" == "0x0000000000000000000000000000000000000000000000000000000000000000" ]]; then
@@ -169,7 +190,7 @@ require_address_env_vars() {
 
   for var_name in "$@"; do
     value="${(P)var_name}"
-    if [[ ! "$value" == 0x[[:xdigit:]]## ]] || (( ${#value} != 42 )); then
+    if [[ ! "$value" =~ '^0x[[:xdigit:]]{40}$' ]]; then
       fail "$var_name must be a 20-byte hex address."
     fi
     if [[ "$value" == "$ZERO_ADDRESS" ]]; then
@@ -185,7 +206,7 @@ validate_optional_address_env_vars() {
     if [[ -z "$value" ]]; then
       continue
     fi
-    if [[ ! "$value" == 0x[[:xdigit:]]## ]] || (( ${#value} != 42 )); then
+    if [[ ! "$value" =~ '^0x[[:xdigit:]]{40}$' ]]; then
       fail "$var_name must be a 20-byte hex address or be left unset."
     fi
   done
@@ -306,21 +327,150 @@ decimal_lt() {
   ! decimal_gte "$1" "$2"
 }
 
+strip_wrapping_quotes() {
+  local value="${1:-}"
+  if [[ "$value" == '"'*'"' ]]; then
+    value="${value#\"}"
+    value="${value%\"}"
+  fi
+  echo "$value"
+}
+
+json_rpc_result() {
+  local response="${1:-}"
+  local result=""
+
+  if command -v jq >/dev/null 2>&1; then
+    result="$(printf '%s' "$response" | jq -r '.result // empty')"
+  else
+    result="$(printf '%s' "$response" | sed -n 's/.*"result":"\([^"]*\)".*/\1/p')"
+  fi
+
+  if [[ -z "$result" || "$result" == "null" ]]; then
+    return 1
+  fi
+
+  printf '%s\n' "$result"
+}
+
+json_rpc_request() {
+  local method="$1"
+  local params_json="${2:-[]}"
+  local payload response
+
+  payload="$(printf '{"jsonrpc":"2.0","method":"%s","params":%s,"id":1}' "$method" "$params_json")"
+  response="$(run_curl -sS -X POST -H 'Content-Type: application/json' --data "$payload" "$RPC_URL")" || return 1
+
+  if [[ "$response" == *'"error"'* ]]; then
+    printf '%s\n' "$response" >&2
+    return 1
+  fi
+
+  printf '%s\n' "$response"
+}
+
+rpc_string_result() {
+  local method="$1"
+  local params_json="${2:-[]}"
+  local response
+
+  response="$(json_rpc_request "$method" "$params_json")" || return 1
+  json_rpc_result "$response"
+}
+
+rpc_eth_call_raw() {
+  local target="$1"
+  local calldata="$2"
+  rpc_string_result "eth_call" "[{\"to\":\"$target\",\"data\":\"$calldata\"},\"latest\"]"
+}
+
+rpc_eth_call_decoded() {
+  local target="$1"
+  local signature="$2"
+  shift 2
+
+  local calldata raw decoded
+  calldata="$(run_cast calldata "$signature" "$@")" || return 1
+  raw="$(rpc_eth_call_raw "$target" "$calldata")" || return 1
+  decoded="$(run_cast decode-abi "$signature" "$raw")" || return 1
+  strip_wrapping_quotes "$decoded"
+}
+
 rpc_chain_id() {
-  run_cast chain-id --rpc-url "$RPC_URL"
+  local raw_hex
+  raw_hex="$(rpc_string_result "eth_chainId" "[]")" || return 1
+  run_cast to-dec "$raw_hex"
 }
 
 rpc_block_number() {
-  run_cast block-number --rpc-url "$RPC_URL"
+  local raw_hex
+  raw_hex="$(rpc_string_result "eth_blockNumber" "[]")" || return 1
+  run_cast to-dec "$raw_hex"
 }
 
 rpc_code_at() {
-  run_cast code "$1" --rpc-url "$RPC_URL"
+  rpc_string_result "eth_getCode" "[\"$1\",\"latest\"]"
+}
+
+print_owner_led_deployment_summary() {
+  local chain_id="${1:-}"
+  local broadcast_json contract_name address
+  local contract_names=(
+    SteamRevenueToken
+    PrimaryIssuancePool
+    RevenueDistributor
+    BuybackVault
+    TransferVenueRegistry
+    SecondaryTradingVenue
+    SystemEmergencyController
+    SignedOrderBook
+    MarketRiskControls
+    SettlementRouter
+    MatchingEngine
+    SteamRevenueAnalytics
+  )
+
+  if [[ -z "$chain_id" ]]; then
+    chain_id="$(rpc_chain_id)" || {
+      log_note "Could not determine chain id for deployment summary."
+      return 0
+    }
+  fi
+
+  broadcast_json="$ROOT_DIR/broadcast/Deploy.s.sol/$chain_id/run-latest.json"
+  log_step "Owner-led deployment address summary"
+  log_note "broadcast record: $broadcast_json"
+
+  if [[ ! -f "$broadcast_json" ]]; then
+    log_note "Broadcast record not found. Inspect the deployment output and the broadcast directory manually."
+    return 0
+  fi
+
+  if ! command -v jq >/dev/null 2>&1; then
+    log_note "jq is unavailable, so the address summary cannot be parsed automatically."
+    log_note "Inspect the broadcast JSON directly and keep it with the deployment record."
+    return 0
+  fi
+
+  for contract_name in "${contract_names[@]}"; do
+    address="$(
+      jq -r --arg name "$contract_name" \
+        '.transactions[] | select(.transactionType == "CREATE" and .contractName == $name) | .contractAddress' \
+        "$broadcast_json" | tail -n 1
+    )"
+    if [[ -n "$address" && "$address" != "null" ]]; then
+      log_note "$(printf '%-28s %s' "$contract_name:" "$address")"
+    else
+      log_note "$(printf '%-28s %s' "$contract_name:" "not found in broadcast record")"
+    fi
+  done
+
+  log_note "If the broadcast failed before completion, treat the deployment as abandoned and rerun from a fresh wallet after fixing the prerequisite."
 }
 
 require_rpc_reachable() {
   local chain_id block_number
-  chain_id="$(rpc_chain_id)" || fail "RPC_URL is unreachable or incompatible with cast chain-id."
+  chain_id="$(rpc_chain_id)" || fail "RPC_URL is unreachable or did not return a valid chain id."
   block_number="$(rpc_block_number)" || fail "RPC_URL is reachable but latest block could not be queried."
   log_note "RPC chain id: $chain_id"
   log_note "RPC latest block: $block_number"
@@ -333,7 +483,7 @@ deployer_address_from_private_key() {
 native_balance_wei() {
   local address="$1"
   local raw_hex
-  raw_hex="$(run_cast rpc eth_getBalance "$address" latest --rpc-url "$RPC_URL" | tr -d '"[:space:]')"
+  raw_hex="$(rpc_string_result "eth_getBalance" "[\"$address\",\"latest\"]")" || return 1
   run_cast to-dec "$raw_hex"
 }
 
@@ -344,13 +494,13 @@ format_wei_as_eth() {
 erc20_balance_of() {
   local token_address="$1"
   local account="$2"
-  run_cast call "$token_address" "balanceOf(address)(uint256)" "$account" --rpc-url "$RPC_URL"
+  rpc_eth_call_decoded "$token_address" "balanceOf(address)(uint256)" "$account"
 }
 
 erc20_symbol_or_unknown() {
   local token_address="$1"
   local symbol
-  if symbol="$(run_cast call "$token_address" "symbol()(string)" --rpc-url "$RPC_URL" 2>/dev/null)"; then
+  if symbol="$(rpc_eth_call_decoded "$token_address" "symbol()(string)" 2>/dev/null)"; then
     echo "$symbol"
     return 0
   fi
@@ -361,7 +511,7 @@ erc20_symbol_or_unknown() {
 erc20_decimals_or_unknown() {
   local token_address="$1"
   local decimals
-  if decimals="$(run_cast call "$token_address" "decimals()(uint8)" --rpc-url "$RPC_URL" 2>/dev/null)"; then
+  if decimals="$(rpc_eth_call_decoded "$token_address" "decimals()(uint8)" 2>/dev/null)"; then
     echo "$decimals"
     return 0
   fi
@@ -370,11 +520,21 @@ erc20_decimals_or_unknown() {
 }
 
 owner_of_contract() {
-  run_cast call "$1" "owner()(address)" --rpc-url "$RPC_URL"
+  rpc_eth_call_decoded "$1" "owner()(address)"
 }
 
 bool_call() {
-  run_cast call "$1" "$2" "${@:3}" --rpc-url "$RPC_URL"
+  local target="$1"
+  local signature="$2"
+  shift 2
+  rpc_eth_call_decoded "$target" "$signature" "$@"
+}
+
+address_call() {
+  local target="$1"
+  local signature="$2"
+  shift 2
+  rpc_eth_call_decoded "$target" "$signature" "$@"
 }
 
 require_contract_code_at() {

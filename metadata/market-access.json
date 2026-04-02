@@ -1,34 +1,52 @@
 {
-  "document_type": "secondary_market_access_policy",
+  "name": "SVT Transfer Venue and Market Access Policy",
+  "description": "Project-owned market access metadata for Steam Revenue Token (SVT). This file covers both transfer-venue policy and signed-order market policy unless the operator later chooses to publish split documents.",
+  "document_type": "Transfer Venue and Market Policy Metadata",
   "project": "Steam Revenue Tokenisation",
   "issuer_role": "SPV issuer",
+  "token_name": "Steam Revenue Token",
   "token_symbol": "SVT",
+  "asset_reference": "Steam Network Revenue Pool - Park A",
   "network": "Ethereum Sepolia",
-  "summary": "Secondary-market access for SVT is designed as a layered structure: direct ERC-20 transferability, venue-supported trading, and an optional funded buyback path.",
+  "intended_env_mapping": {
+    "TRANSFER_VENUE_POLICY_URI": "metadata/market-access.json",
+    "MARKET_POLICY_URI": "metadata/market-access.json"
+  },
+  "summary": "Secondary-market access for SVT is designed as a layered structure: ERC-20 transferability, a custodial listing venue, a signed-order matching stack, optional external venue support, and an optional funded buyback path.",
   "secondary_market_layers": [
-    "Peer-to-peer or OTC transfer between counterparties",
-    "Optional external venue support, including AMM venues such as Uniswap v3",
-    "Optional funded buyback / redemption through BuybackVault"
+    "Peer-to-peer or OTC ERC-20 transfer between counterparties",
+    "SecondaryTradingVenue for custodial escrow-and-purchase secondary listings",
+    "SignedOrderBook plus MatchingEngine and SettlementRouter for signed maker-taker execution",
+    "Optional external venue support, including AMM or LP venues registered in TransferVenueRegistry",
+    "Optional funded buyback or redemption through BuybackVault"
   ],
+  "transfer_venue_policy": {
+    "registry_rule": "TransferVenueRegistry records supported venues, claim-exclusion status, settlement-asset policy, and reference AMM configuration.",
+    "claim_exclusion_rule": "Any supported venue intentionally holding SVT inventory should be registered correctly so venue inventory is included or excluded from claimable supply as intended.",
+    "deprecation_rule": "Deprecated venues should be marked and, where required, closed under migration or emergency procedures."
+  },
+  "signed_order_market_policy": {
+    "order_book_rule": "SignedOrderBook is the canonical hashing, nonce-management, cancellation, and fill-tracking layer for signed orders.",
+    "matching_rule": "MatchingEngine enforces maker-taker pricing, fee checks, order-class controls, and execution halts.",
+    "settlement_rule": "SettlementRouter performs non-custodial settlement transfers for matched orders.",
+    "risk_control_rule": "MarketRiskControls governs settlement-asset allowlisting, protocol fee caps, blocked order classes, and trading halts."
+  },
   "amm_policy": {
     "recommended_fee_tier_bps": 3000,
-    "paired_asset": "existing settlement token",
-    "pool_inventory_policy": "Any supported AMM or LP venue holding SVT should be registered as an excluded secondary-market venue so LP inventory does not absorb claimable revenue.",
-    "reference_range_policy": "If a funded buyback floor exists, the illustrative AMM range may be framed around the reference buyback price rather than as a full-range pool."
+    "paired_asset": "Project-approved settlement asset configured at deployment time",
+    "pool_inventory_policy": "Any supported AMM or LP venue holding SVT should be registered with the intended claim-exclusion setting so LP inventory does not distort holder revenue allocation.",
+    "reference_range_policy": "If a funded buyback floor exists, the illustrative AMM reference band may be framed around the reference buyback price rather than as a full-range pool."
   },
   "claim_policy": {
     "historical_claims": "Previously accrued revenue claims remain with the pre-transfer holder under the magnified-correction accounting model.",
-    "future_claims": "Future claims follow the current eligible circulating holder set.",
+    "future_claims": "Future claims follow the current eligible circulating holder set after treasury, pool, and configured venue exclusions are applied.",
     "excluded_inventory": [
-      "treasury inventory",
-      "sale-pool inventory",
-      "registered secondary-market venue inventory"
+      "Treasury inventory",
+      "Primary sale-pool inventory",
+      "Any registered venue inventory intentionally marked as claim-excluded"
     ]
   },
-  "market_risk_notice": "Transferability can improve market access, but it does not guarantee deep secondary-market liquidity or stable pricing.",
-  "update_required_fields": [
-    "network",
-    "final venue addresses if any are supported",
-    "final linked policy/report/document URIs"
-  ]
+  "market_risk_notice": "Transferability can improve market access, but it does not guarantee deep secondary-market liquidity, stable pricing, or continuous venue availability.",
+  "repository": "https://github.com/celiahkkd-byte/ift_Blockchain_CW2",
+  "operator_note": "If the operator later wants separate URIs for venue policy and signed-order policy, this file can be split at publication time. Until then, the same uploaded JSON should back both TRANSFER_VENUE_POLICY_URI and MARKET_POLICY_URI."
 }

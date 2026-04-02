@@ -1,37 +1,59 @@
 {
-  "name": "SVT Issuance and Value-Support Policy",
-  "description": "Policy-level disclosure metadata describing issuance, treasury, distribution, and optional buyback rules for Steam Revenue Token.",
+  "name": "SVT Issuance, Governance, and Value-Support Policy",
+  "description": "Policy metadata for Steam Revenue Token (SVT) covering issuance discipline, treasury controls, governed rollout, revenue distribution, market access assumptions, and optional buyback support.",
   "document_type": "Policy Metadata",
+  "project": "Steam Revenue Tokenisation",
+  "token_name": "Steam Revenue Token",
+  "token_symbol": "SVT",
   "asset_reference": "Steam Network Revenue Pool - Park A",
   "issuer_role": "SPV issuer",
-  "treasury_role": "Treasury wallet holding initial inventory, supporting liquidity actions, and receiving treasury-directed flows where applicable.",
+  "treasury_role": "Treasury wallet holding initial inventory, supporting treasury release, and receiving treasury-directed flows where applicable.",
+  "revenue_operator_role": "Operational address permitted to deposit revenue distributions and maintain linked reporting references.",
   "distribution_policy": {
     "holder_distribution_path": "Revenue is deposited into RevenueDistributor through depositRevenue(...) or allocated from gross revenue through depositGrossRevenue(...).",
     "period_rule": "Each formal accounting period label should be used once in the on-chain distribution history.",
     "supporting_report_requirement": "Each formal distribution should include a report URI, a report hash, or both.",
-    "snapshot_rule": "Each formal distribution should also create an on-chain distribution snapshot for audit and explanation purposes.",
-    "eligibility_rule": "Only circulating investor-held SVT participates in revenue claims; treasury inventory, sale-pool inventory, and any intentionally excluded secondary-market venue inventory are excluded."
+    "snapshot_rule": "Each formal distribution should create an on-chain snapshot for auditability and operator explanation.",
+    "eligibility_rule": "Only eligible circulating investor-held SVT participates in claims; treasury inventory, sale-pool inventory, and any intentionally excluded venue inventory are outside claimable supply."
   },
   "financing_policy": {
     "supply_rule": "SVT is designed as a fixed-supply token without an open-ended post-launch mint path.",
     "follow_on_funding_rule": "If additional financing is needed, the preferred route is staged release of treasury-held inventory rather than new token minting.",
     "treasury_release_rule": "Treasury inventory may be released in labelled tranches to a sale or distribution destination.",
-    "treasury_rotation_rule": "If the treasury wallet changes, any remaining treasury inventory should first be migrated out of the previous treasury address before the on-chain treasury reference is updated."
+    "treasury_rotation_rule": "If the treasury wallet changes, remaining treasury inventory should be migrated before the on-chain treasury reference is updated."
+  },
+  "governance_policy": {
+    "rollout_model": "Launch-candidate rollout is enforced primarily through deployment scripts, governed bootstrap validation, and release-gating scripts rather than protocol-level impossibility of misconfiguration.",
+    "ownership_rule": "CoreTimelock should own the core product modules in governed deployment.",
+    "role_assignment_rule": "RoleManager should hold delegated admin, guardian, operator, allowlist-bypass, and eligible-investor assignments.",
+    "migration_rule": "MigrationCoordinator should register active modules, successor modules, and cut-off timing where migration discipline is required.",
+    "owner_bypass_rule": "After governed bootstrap, owner bypass should be disabled once the intended proposer, executor, and canceller roles have been validated."
   },
   "market_infrastructure_policy": {
-    "dex_rule": "DEX or OTC trading should be treated as external market infrastructure built on ERC-20 compatibility rather than as router logic hard-coded into the token contract.",
-    "venue_management_rule": "If a supported AMM or LP venue is used, TransferVenueRegistry may register that venue and mark it as excluded from claimable supply so pool inventory does not absorb revenue claims.",
-    "amm_reference_rule": "If a funded buyback price exists, TransferVenueRegistry may publish a reference AMM band around the buyback floor for explanation and venue support.",
-    "governance_rule": "Production ownership may be transferred to a multisig controller through the existing ownership-transfer process."
+    "transfer_venue_rule": "TransferVenueRegistry manages supported venues, settlement-asset policy, and claim-exclusion state.",
+    "custodial_venue_rule": "SecondaryTradingVenue is the conservative in-repo custodial listing venue for escrowed secondary trades.",
+    "signed_order_rule": "SignedOrderBook, MatchingEngine, SettlementRouter, and MarketRiskControls form the signed-order market path for non-custodial maker-taker execution.",
+    "venue_management_rule": "If a supported AMM or LP venue is used, TransferVenueRegistry may register that venue and mark it as excluded from claimable supply so venue inventory does not absorb revenue claims.",
+    "governance_rule": "Production control should be assigned to a multisig or equivalent governed controller through the existing ownership-transfer process."
   },
   "buyback_policy": {
     "type": "Optional funded redemption facility",
-    "activation_rule": "The buyback path only operates when activated by the SPV issuer.",
+    "activation_rule": "The buyback path only operates when activated by the issuer or governed owner.",
     "pricing_rule": "The buyback price is set on-chain through BuybackVault.buybackPricePerToken.",
-    "notice_rule": "A buyback window should respect the configured minimum buyback notice period before it becomes active.",
-    "reserve_rule": "Redemption depends on a prefunded settlement-token reserve held in BuybackVault, not in the revenue-distribution contract.",
-    "window_rule": "The SPV issuer may define a buyback window to limit redemption to a specified time period."
+    "notice_rule": "A buyback window should respect the configured minimum notice period before it becomes active.",
+    "reserve_rule": "Redemption depends on a prefunded settlement-token reserve held in BuybackVault, not in RevenueDistributor.",
+    "window_rule": "The issuer may define a buyback window to limit redemption to a specified period."
   },
-  "disclaimer": "This policy metadata is a coursework disclosure template. It does not by itself create legal rights beyond the product design and off-chain documentation.",
-  "update_required_fields": []
+  "metadata_publication_policy": {
+    "authoritative_source_rule": "metadata/contract.json, metadata/asset.json, metadata/policy.json, and metadata/market-access.json are the project-owned source files that should be edited before upload.",
+    "uri_mapping": {
+      "CONTRACT_URI": "metadata/contract.json",
+      "ASSET_DOCUMENT_URI": "metadata/asset.json",
+      "POLICY_URI": "metadata/policy.json",
+      "TRANSFER_VENUE_POLICY_URI": "metadata/market-access.json",
+      "MARKET_POLICY_URI": "metadata/market-access.json"
+    },
+    "publication_rule": "Operators should upload the edited JSON files to IPFS or equivalent content-addressed storage and then paste the resulting URIs into deployment configuration."
+  },
+  "disclaimer": "This policy metadata is intended to be the authoritative in-project disclosure source for deployment and operator use. It does not by itself create legal rights beyond the product design and off-chain documentation."
 }

@@ -6,14 +6,36 @@ submission flow remains Remix with MetaMask on Sepolia.
 
 ## 1. Prepare Metadata
 
-Before deployment, replace the placeholder values in:
+The JSON files in `metadata/` are the authoritative project-owned disclosure
+assets. The intended workflow is:
+
+1. edit the JSON files in-repo
+2. upload those exact files to IPFS or equivalent content-addressed storage
+3. paste the resulting URIs into `.env`
+
+Edit and publish at least:
 
 - `metadata/contract.json`
 - `metadata/asset.json`
 - `metadata/policy.json`
+- `metadata/market-access.json`
+
+Optional but recommended for disclosure completeness:
+
 - `metadata/reports/2026-04.json`
 
-Then upload the metadata files to IPFS and place the resulting URIs in `.env`.
+URI mapping:
+
+- `CONTRACT_URI` <- `metadata/contract.json`
+- `ASSET_DOCUMENT_URI` <- `metadata/asset.json`
+- `POLICY_URI` <- `metadata/policy.json`
+- `TRANSFER_VENUE_POLICY_URI` <- `metadata/market-access.json`
+- `MARKET_POLICY_URI` <- `metadata/market-access.json`
+
+The current repository intentionally uses a single `metadata/market-access.json`
+file for both transfer-venue policy and signed-order market policy. If an
+operator later wants split public disclosures, they can publish separate files
+and point `MARKET_POLICY_URI` elsewhere at that time.
 
 ## 2. Prepare Environment Variables
 
@@ -27,6 +49,10 @@ Populate:
 
 - `RPC_URL`
 - `PRIVATE_KEY`
+  must be written as `0x` + 64 hex characters. The deployment scripts and
+  preflight helpers pass it through Foundry and `cast` as a hex private key,
+  so the repository expects the explicit `0x` prefix rather than a bare
+  64-character string.
 - `SETTLEMENT_TOKEN_ADDRESS`
 - `TREASURY_ADDRESS`
 - `PROCEEDS_RECIPIENT`
@@ -35,13 +61,34 @@ Populate:
 - `MATCHING_ENGINE_FEE_RECIPIENT`
 - `MATCHING_ENGINE_MAKER_FEE_BPS`
 - `MATCHING_ENGINE_TAKER_FEE_BPS`
-- final IPFS URIs for `CONTRACT_URI`, `ASSET_DOCUMENT_URI`, `POLICY_URI`, and
+- final uploaded URI for `metadata/contract.json` in `CONTRACT_URI`
+- final uploaded URI for `metadata/asset.json` in `ASSET_DOCUMENT_URI`
+- final uploaded URI for `metadata/policy.json` in `POLICY_URI`
+- final uploaded URI for `metadata/market-access.json` in
   `TRANSFER_VENUE_POLICY_URI`
-- `MARKET_POLICY_URI` if the signed-order market stack is part of the rollout
+- the same final uploaded URI for `metadata/market-access.json` in
+  `MARKET_POLICY_URI` unless a separate signed-order market disclosure file is
+  intentionally published later
 
 The current shell wrappers are fail-closed. They now reject zero-address
 placeholders, malformed private keys, placeholder-style URIs, and incomplete
 governed address books before `forge script` starts.
+
+Recommended operator discipline:
+
+- For dry-run local testnet setup, CID-style placeholders in `.env` are
+  acceptable while the metadata is still being edited.
+- For governed preflight, governed deployment, bootstrap validation, and
+  release-gating, replace those placeholders with the final uploaded URIs.
+- Deployment-specific values such as live contract addresses or report
+  transaction hashes belong in deployment records and report metadata, not in
+  the core `metadata/contract.json`, `metadata/asset.json`, or
+  `metadata/policy.json` source files.
+
+If an owner-led deployment fails after any on-chain activity starts, prefer a
+clean redeployment over patching a half-broadcast run. See
+[`docs/redeployment-checklist.md`](redeployment-checklist.md) for the shortest
+restart sequence.
 
 For the shortest operator-facing version of the governed flow, see
 `docs/governed-operator-guide.md`.
@@ -63,13 +110,17 @@ This is the quick path for local testing or classroom demonstrations:
 zsh script/deploy-testnet.sh
 ```
 
+This path now runs the owner-led preflight first and broadcasts with
+`--slow --broadcast -vv` so Sepolia RPC providers are less likely to be
+overwhelmed by a burst of requests.
+
 Or:
 
 ```bash
 set -a
 source .env
 set +a
-forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC_URL" --broadcast -vv
+forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC_URL" --broadcast --slow -vv
 ```
 
 ### Option B: Governed Timelock-Owned Rollout

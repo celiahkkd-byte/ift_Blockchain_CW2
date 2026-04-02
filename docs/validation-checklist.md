@@ -36,6 +36,11 @@ Before submission, confirm:
 - if governed deployment is intended, `script/release-governed-testnet.sh`
   passes only after bootstrap execution and the explicit
   `disableOwnerBypass()` step,
+- for owner-led Sepolia deployment, the deploy command uses
+  `--broadcast --slow -vv` rather than a faster broadcast mode,
+- if a prior owner-led deployment failed after on-chain activity started,
+  prefer a clean redeployment using a fresh wallet and the restart guidance in
+  `docs/redeployment-checklist.md`,
 - treasury inventory and sale-pool inventory are distinct,
 - any treasury rotation happened only after inventory migration,
 - the product uses staged treasury release rather than post-launch minting,

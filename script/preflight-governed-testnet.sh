@@ -14,15 +14,17 @@ case "$MODE" in
 esac
 
 preflight_runtime() {
-  local forge_bin cast_bin
+  local forge_bin cast_bin curl_bin
   require_zsh_runtime
 
   forge_bin="$(resolve_forge_bin)" || return 1
   cast_bin="$(resolve_cast_bin)" || return 1
+  curl_bin="$(resolve_curl_bin)" || return 1
 
   log_note "zsh version: ${ZSH_VERSION:-unknown}"
   log_note "forge: $forge_bin"
   log_note "cast: $cast_bin"
+  log_note "curl: $curl_bin"
 }
 
 preflight_environment() {

@@ -99,67 +99,67 @@ require_bool_true() {
 check_market_stack_wiring() {
   local actual
 
-  actual="$(run_cast call "$SIGNED_ORDER_BOOK_ADDRESS" "matchingEngine()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$SIGNED_ORDER_BOOK_ADDRESS" "matchingEngine()(address)")" || return 1
   addresses_equal "$actual" "$MATCHING_ENGINE_ADDRESS" || {
     echo "signed order book matching engine mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$SETTLEMENT_ROUTER_ADDRESS" "matchingEngine()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$SETTLEMENT_ROUTER_ADDRESS" "matchingEngine()(address)")" || return 1
   addresses_equal "$actual" "$MATCHING_ENGINE_ADDRESS" || {
     echo "settlement router matching engine mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$MATCHING_ENGINE_ADDRESS" "ORDER_BOOK()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$MATCHING_ENGINE_ADDRESS" "ORDER_BOOK()(address)")" || return 1
   addresses_equal "$actual" "$SIGNED_ORDER_BOOK_ADDRESS" || {
     echo "matching engine order book mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$MATCHING_ENGINE_ADDRESS" "SETTLEMENT_ROUTER()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$MATCHING_ENGINE_ADDRESS" "SETTLEMENT_ROUTER()(address)")" || return 1
   addresses_equal "$actual" "$SETTLEMENT_ROUTER_ADDRESS" || {
     echo "matching engine settlement router mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$MATCHING_ENGINE_ADDRESS" "RISK_CONTROLS()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$MATCHING_ENGINE_ADDRESS" "RISK_CONTROLS()(address)")" || return 1
   addresses_equal "$actual" "$MARKET_RISK_CONTROLS_ADDRESS" || {
     echo "matching engine risk controls mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$MATCHING_ENGINE_ADDRESS" "feeRecipient()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$MATCHING_ENGINE_ADDRESS" "feeRecipient()(address)")" || return 1
   addresses_equal "$actual" "$MATCHING_ENGINE_FEE_RECIPIENT" || {
     echo "matching engine fee recipient mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$SYSTEM_EMERGENCY_CONTROLLER_ADDRESS" "matchingEngine()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$SYSTEM_EMERGENCY_CONTROLLER_ADDRESS" "matchingEngine()(address)")" || return 1
   addresses_equal "$actual" "$MATCHING_ENGINE_ADDRESS" || {
     echo "emergency controller matching engine mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$SYSTEM_EMERGENCY_CONTROLLER_ADDRESS" "marketRiskControls()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$SYSTEM_EMERGENCY_CONTROLLER_ADDRESS" "marketRiskControls()(address)")" || return 1
   addresses_equal "$actual" "$MARKET_RISK_CONTROLS_ADDRESS" || {
     echo "emergency controller risk controls mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$REVENUE_DISTRIBUTOR_ADDRESS" "venueRegistryAdmin()(address)" --rpc-url "$RPC_URL")" || return 1
+  actual="$(address_call "$REVENUE_DISTRIBUTOR_ADDRESS" "venueRegistryAdmin()(address)")" || return 1
   addresses_equal "$actual" "$TRANSFER_VENUE_REGISTRY_ADDRESS" || {
     echo "revenue distributor venue registry admin mismatch: $actual"
     return 1
   }
 
-  actual="$(run_cast call "$TRANSFER_VENUE_REGISTRY_ADDRESS" "isVenueTransferEnabled(address)(bool)" "$SECONDARY_TRADING_VENUE_ADDRESS" --rpc-url "$RPC_URL")" || return 1
+  actual="$(bool_call "$TRANSFER_VENUE_REGISTRY_ADDRESS" "isVenueTransferEnabled(address)(bool)" "$SECONDARY_TRADING_VENUE_ADDRESS")" || return 1
   require_bool_true "secondary venue transfer enablement" "$actual" || return 1
 
-  actual="$(run_cast call "$TRANSFER_VENUE_REGISTRY_ADDRESS" "isVenueTransferEnabled(address)(bool)" "$MATCHING_ENGINE_ADDRESS" --rpc-url "$RPC_URL")" || return 1
+  actual="$(bool_call "$TRANSFER_VENUE_REGISTRY_ADDRESS" "isVenueTransferEnabled(address)(bool)" "$MATCHING_ENGINE_ADDRESS")" || return 1
   require_bool_true "matching engine venue enablement" "$actual" || return 1
 
-  actual="$(run_cast call "$MARKET_RISK_CONTROLS_ADDRESS" "settlementAssetAllowed(address)(bool)" "$SETTLEMENT_TOKEN_ADDRESS" --rpc-url "$RPC_URL")" || return 1
+  actual="$(bool_call "$MARKET_RISK_CONTROLS_ADDRESS" "settlementAssetAllowed(address)(bool)" "$SETTLEMENT_TOKEN_ADDRESS")" || return 1
   require_bool_true "market settlement asset allowlist" "$actual" || return 1
 }
 
