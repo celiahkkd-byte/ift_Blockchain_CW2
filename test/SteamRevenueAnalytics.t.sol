@@ -81,7 +81,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
             uint256 totalClaimableRevenue_,
             uint256 payoutTokenAvailableForClaims_,
             uint256 eligibleSupply_,
-            uint256 excludedSecondaryMarketInventory_,
+            uint256 excludedVenueInventory_,
             uint256 claimLiquidityCoverageBps_,
             uint256 claimLiquidityShortfall_
         ) = analytics.revenueState();
@@ -91,7 +91,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
         assertEq(totalClaimableRevenue_, 1_000 * 1e6, "claimable revenue mismatch");
         assertEq(payoutTokenAvailableForClaims_, 1_000 * 1e6, "claim liquidity mismatch");
         assertEq(eligibleSupply_, 100_000 * 1e18, "eligible supply mismatch");
-        assertEq(excludedSecondaryMarketInventory_, 0, "excluded venue inventory mismatch");
+        assertEq(excludedVenueInventory_, 0, "excluded venue inventory mismatch");
         assertEq(claimLiquidityCoverageBps_, BPS_SCALE, "claim coverage mismatch");
         assertEq(claimLiquidityShortfall_, 0, "claim shortfall mismatch");
 
@@ -103,7 +103,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
             totalClaimableRevenue_,
             payoutTokenAvailableForClaims_,
             eligibleSupply_,
-            excludedSecondaryMarketInventory_,
+            excludedVenueInventory_,
             claimLiquidityCoverageBps_,
             claimLiquidityShortfall_
         ) = analytics.revenueState();
@@ -113,7 +113,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
         assertEq(totalClaimableRevenue_, 1_000 * 1e6, "claimable revenue should remain unchanged");
         assertEq(payoutTokenAvailableForClaims_, 50 * 1e6, "claims liquidity should reflect shortfall");
         assertEq(eligibleSupply_, 100_000 * 1e18, "eligible supply should remain unchanged");
-        assertEq(excludedSecondaryMarketInventory_, 0, "excluded venue inventory should remain unchanged");
+        assertEq(excludedVenueInventory_, 0, "excluded venue inventory should remain unchanged");
         assertEq(claimLiquidityCoverageBps_, 500, "claim coverage ratio mismatch");
         assertEq(claimLiquidityShortfall_, 950 * 1e6, "claim shortfall mismatch");
     }
@@ -212,7 +212,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
             address saleAdmin_,
             address saleGuardian_,
             address distributionAdmin_,
-            address secondaryMarketAdmin_,
+            address venueRegistryAdmin_,
             address revenueOperatorState_,
             address distributorGuardian_,
             address buybackAdmin_,
@@ -226,7 +226,7 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
         assertEq(saleAdmin_, SALE_ADMIN, "sale admin mismatch");
         assertEq(saleGuardian_, SALE_GUARDIAN, "sale guardian mismatch");
         assertEq(distributionAdmin_, DISTRIBUTION_ADMIN, "distribution admin mismatch");
-        assertEq(secondaryMarketAdmin_, address(marketManager), "secondary market admin mismatch");
+        assertEq(venueRegistryAdmin_, address(venueRegistry), "venue registry admin mismatch");
         assertEq(revenueOperatorState_, EXTERNAL_RECIPIENT, "governance revenue operator mismatch");
         assertEq(distributorGuardian_, DISTRIBUTOR_GUARDIAN, "distributor guardian mismatch");
         assertEq(buybackAdmin_, BUYBACK_ADMIN, "buyback admin mismatch");
@@ -240,10 +240,10 @@ contract SteamRevenueAnalyticsTest is SystemTestBase {
             uint256 buybackRecoveryDelay_
         ) = analytics.recoveryPolicyState();
 
-        assertEq(tokenRecoveryDelay_, 1 days, "token recovery delay mismatch");
-        assertEq(saleRecoveryDelay_, 1 days, "sale recovery delay mismatch");
-        assertEq(distributorRecoveryDelay_, 1 days, "distributor recovery delay mismatch");
-        assertEq(buybackRecoveryDelay_, 1 days, "buyback recovery delay mismatch");
+        assertEq(tokenRecoveryDelay_, 3 days, "token recovery delay mismatch");
+        assertEq(saleRecoveryDelay_, 3 days, "sale recovery delay mismatch");
+        assertEq(distributorRecoveryDelay_, 3 days, "distributor recovery delay mismatch");
+        assertEq(buybackRecoveryDelay_, 3 days, "buyback recovery delay mismatch");
 
         (uint256 tokenGovernanceDelay_, uint256 distributorGovernanceDelay_, uint256 buybackGovernanceDelay_) =
             analytics.governanceDelayState();

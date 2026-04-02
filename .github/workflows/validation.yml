@@ -1,0 +1,90 @@
+name: Validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  core-validation:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - name: Run clean local validation
+        run: zsh script/validate-clean.sh
+
+  governed-release-gates:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Run governance posture validator tests
+        run: forge test -q --match-contract GovernancePostureValidatorTest
+
+      - name: Run governed bootstrap workflow tests
+        run: forge test -q --match-contract GovernedBootstrapWorkflowTest
+
+  stateful-invariants:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Run stateful lifecycle invariant suite
+        run: forge test -q --match-contract StatefulLifecycleInvariantTest
+
+  adversarial-abuse:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Run adversarial abuse test suite
+        run: forge test -q --match-contract AdversarialAbuseTest
+
+  settlement-fuzz:
+    runs-on: ubuntu-latest
+    env:
+      FOUNDRY_OFFLINE: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Run settlement fee and balance consistency fuzz
+        run: forge test -q --match-test testFuzzSettlementFeeAndBalanceConsistency

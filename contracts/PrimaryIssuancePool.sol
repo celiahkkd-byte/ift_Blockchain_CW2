@@ -2,12 +2,15 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IRoleManager} from "./interfaces/IRoleManager.sol";
+import {IPrimaryIssuancePoolMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
-contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
+contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPrimaryIssuancePoolMigrationControl {
     using SafeTransferLib for IERC20;
 
     IERC20 private immutable SALE_TOKEN;
@@ -17,16 +20,24 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
     address public proceedsRecipient;
     uint256 public pricePerToken;
     bool public saleClosed;
+    bool public migrationSaleCloseLocked;
     uint256 public totalPaymentsCollected;
     uint256 public totalTokensSold;
     address public saleAdmin;
     address public emergencyGuardian;
+    address public roleManager;
+    address public migrationCoordinator;
+    bool public investorEligibilityEnforced;
 
     event ProceedsRecipientUpdated(address indexed previousRecipient, address indexed newRecipient);
     event PriceUpdated(uint256 previousPrice, uint256 newPrice);
     event SaleStatusUpdated(bool saleClosed);
     event SaleAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
+    event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
+    event MigrationSaleCloseLockUpdated(bool locked);
+    event InvestorEligibilityEnforcementUpdated(bool enabled);
     event TokensPurchased(address indexed buyer, address indexed recipient, uint256 paymentAmount, uint256 tokenAmount);
     event UnsoldInventoryWithdrawn(address indexed recipient, uint256 amount);
     constructor(
@@ -77,6 +88,30 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
         saleAdmin = newAdmin;
     }
 
+    function setRoleManager(address newRoleManager) external onlyOwner {
+        require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
+        emit RoleManagerUpdated(roleManager, newRoleManager);
+        roleManager = newRoleManager;
+    }
+
+    function setMigrationCoordinator(address newCoordinator) external onlyOwner {
+        require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
+        emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
+        migrationCoordinator = newCoordinator;
+    }
+
+    function setInvestorEligibilityEnforced(bool enabled) external {
+        require(
+            msg.sender == owner || _hasRole(SystemRoles.ALLOWLIST_ADMIN_ROLE, msg.sender),
+            "owner/allowlist admin only"
+        );
+        if (enabled) {
+            require(roleManager != address(0), "role manager not set");
+        }
+        investorEligibilityEnforced = enabled;
+        emit InvestorEligibilityEnforcementUpdated(enabled);
+    }
+
     function setEmergencyGuardian(address newGuardian) external onlyOwner {
         emit EmergencyGuardianUpdated(emergencyGuardian, newGuardian);
         emergencyGuardian = newGuardian;
@@ -107,14 +142,20 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
     }
 
     function setProceedsRecipient(address newRecipient) external {
-        require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
+        require(
+            msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
+            "owner/sale admin only"
+        );
         require(newRecipient != address(0), "recipient=0");
         emit ProceedsRecipientUpdated(proceedsRecipient, newRecipient);
         proceedsRecipient = newRecipient;
     }
 
     function setPricePerToken(uint256 newPricePerToken) external {
-        require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
+        require(
+            msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
+            "owner/sale admin only"
+        );
         require(newPricePerToken > 0, "price=0");
         emit PriceUpdated(pricePerToken, newPricePerToken);
         pricePerToken = newPricePerToken;
@@ -123,14 +164,31 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
     function setSaleClosed(bool closed) external {
         if (closed) {
             require(
-                msg.sender == owner || msg.sender == saleAdmin || msg.sender == emergencyGuardian,
+                msg.sender == owner || msg.sender == saleAdmin || msg.sender == emergencyGuardian
+                    || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender)
+                    || _hasRole(SystemRoles.SALE_GUARDIAN_ROLE, msg.sender),
                 "owner/admin/guardian only"
             );
         } else {
-            require(msg.sender == owner || msg.sender == saleAdmin, "owner/sale admin only");
+            require(
+                msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
+                "owner/sale admin only"
+            );
+            require(!migrationSaleCloseLocked, "migration close locked");
         }
 
         saleClosed = closed;
+        emit SaleStatusUpdated(closed);
+    }
+
+    function setMigrationSaleClosed(bool closed) external override {
+        require(msg.sender == owner || msg.sender == migrationCoordinator, "owner/coordinator only");
+        if (msg.sender == migrationCoordinator) {
+            require(closed, "coordinator close only");
+        }
+        migrationSaleCloseLocked = closed;
+        saleClosed = closed;
+        emit MigrationSaleCloseLockUpdated(closed);
         emit SaleStatusUpdated(closed);
     }
 
@@ -164,6 +222,10 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
     function _processPurchase(address buyer, address recipient, uint256 paymentAmount, uint256 tokenAmount) internal {
         require(!saleClosed, "sale closed");
         require(recipient != address(0), "recipient=0");
+        if (investorEligibilityEnforced) {
+            require(_isEligibleInvestor(buyer), "buyer not eligible");
+            require(_isEligibleInvestor(recipient), "recipient not eligible");
+        }
         require(SALE_TOKEN.balanceOf(address(this)) >= tokenAmount, "insufficient inventory");
         uint256 paymentBalanceBefore = PAYMENT_TOKEN.balanceOf(address(this));
         PAYMENT_TOKEN.safeTransferFrom(buyer, address(this), paymentAmount);
@@ -180,5 +242,14 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery {
 
     function _ceilDiv(uint256 left, uint256 right) internal pure returns (uint256) {
         return left == 0 ? 0 : ((left - 1) / right) + 1;
+    }
+
+    function _hasRole(bytes32 role, address account) internal view returns (bool) {
+        return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _isEligibleInvestor(address account) internal view returns (bool) {
+        return _hasRole(SystemRoles.ALLOWLIST_BYPASS_ROLE, account)
+            || _hasRole(SystemRoles.ELIGIBLE_INVESTOR_ROLE, account);
     }
 }

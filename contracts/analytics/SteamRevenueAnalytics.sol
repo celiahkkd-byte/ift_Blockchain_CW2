@@ -136,7 +136,7 @@ contract SteamRevenueAnalytics {
             uint256 totalClaimableRevenue_,
             uint256 payoutTokenAvailableForClaims_,
             uint256 eligibleSupply_,
-            uint256 excludedSecondaryMarketInventory_,
+            uint256 excludedVenueInventory_,
             uint256 claimLiquidityCoverageBps_,
             uint256 claimLiquidityShortfall_
         )
@@ -146,7 +146,7 @@ contract SteamRevenueAnalytics {
         totalClaimableRevenue_ = REVENUE_DISTRIBUTOR.unclaimedRevenueBalance();
         payoutTokenAvailableForClaims_ = REVENUE_DISTRIBUTOR.payoutTokenAvailableForClaims();
         eligibleSupply_ = REVENUE_DISTRIBUTOR.claimableSupply();
-        excludedSecondaryMarketInventory_ = REVENUE_DISTRIBUTOR.excludedVenueInventory();
+        excludedVenueInventory_ = REVENUE_DISTRIBUTOR.excludedVenueInventory();
         claimLiquidityCoverageBps_ = claimLiquidityCoverageBps();
         claimLiquidityShortfall_ = claimLiquidityShortfall();
     }
@@ -251,7 +251,7 @@ contract SteamRevenueAnalytics {
             address saleAdmin_,
             address saleGuardian_,
             address distributionAdmin_,
-            address secondaryMarketAdmin_,
+            address venueRegistryAdmin_,
             address revenueOperator_,
             address distributorGuardian_,
             address buybackAdmin_,
@@ -265,7 +265,7 @@ contract SteamRevenueAnalytics {
         saleAdmin_ = PRIMARY_SALE_POOL.saleAdmin();
         saleGuardian_ = PRIMARY_SALE_POOL.emergencyGuardian();
         distributionAdmin_ = REVENUE_DISTRIBUTOR.distributionAdmin();
-        secondaryMarketAdmin_ = REVENUE_DISTRIBUTOR.secondaryMarketAdmin();
+        venueRegistryAdmin_ = REVENUE_DISTRIBUTOR.venueRegistryAdmin();
         revenueOperator_ = REVENUE_DISTRIBUTOR.revenueOperator();
         distributorGuardian_ = REVENUE_DISTRIBUTOR.emergencyGuardian();
         buybackAdmin_ = BUYBACK_VAULT.buybackAdmin();

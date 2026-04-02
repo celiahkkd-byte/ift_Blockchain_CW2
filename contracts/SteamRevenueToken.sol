@@ -4,9 +4,11 @@ pragma solidity ^0.8.24;
 import {IERC20} from "./interfaces/IERC20.sol";
 import {IRevenueDistributorHook} from "./interfaces/IRevenueDistributorHook.sol";
 import {IRevenueDistributorState} from "./interfaces/IRevenueDistributorState.sol";
+import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {ERC20Base} from "./token/ERC20Base.sol";
 import {Owned} from "./utils/Owned.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
+import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedGovernance} from "./utils/TimelockedGovernance.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
@@ -28,6 +30,8 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     address public metadataAdmin;
     address public treasuryAdmin;
     address public pauseGuardian;
+    address public roleManager;
+    bool public transferRestrictionsEnabled;
     PendingAddressUpdate public pendingTreasuryUpdate;
 
     uint256 private immutable MAX_SUPPLY;
@@ -47,6 +51,8 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     event MetadataAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event TreasuryAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event PauseGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
+    event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event TransferRestrictionsUpdated(bool enabled);
     event RevenueDistributorProposed(
         address indexed currentDistributor,
         address indexed previousPendingDistributor,
@@ -84,6 +90,24 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     function setMetadataAdmin(address newAdmin) external onlyOwner {
         emit MetadataAdminUpdated(metadataAdmin, newAdmin);
         metadataAdmin = newAdmin;
+    }
+
+    function setRoleManager(address newRoleManager) external onlyOwner {
+        require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
+        emit RoleManagerUpdated(roleManager, newRoleManager);
+        roleManager = newRoleManager;
+    }
+
+    function setTransferRestrictionsEnabled(bool enabled) external {
+        require(
+            msg.sender == owner || msg.sender == metadataAdmin || _hasRole(SystemRoles.ALLOWLIST_ADMIN_ROLE, msg.sender),
+            "owner/allowlist admin only"
+        );
+        if (enabled) {
+            require(roleManager != address(0), "role manager not set");
+        }
+        transferRestrictionsEnabled = enabled;
+        emit TransferRestrictionsUpdated(enabled);
     }
 
     function setTreasuryAdmin(address newAdmin) external onlyOwner {
@@ -137,7 +161,10 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     }
 
     function pause() external {
-        require(msg.sender == owner || msg.sender == pauseGuardian, "owner/guardian only");
+        require(
+            msg.sender == owner || msg.sender == pauseGuardian || _hasRole(SystemRoles.PAUSE_GUARDIAN_ROLE, msg.sender),
+            "owner/guardian only"
+        );
         require(!paused, "already paused");
         paused = true;
         emit Paused(msg.sender);
@@ -150,32 +177,47 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     }
 
     function setContractURI(string calldata newContractURI) external {
-        require(msg.sender == owner || msg.sender == metadataAdmin, "owner/metadata admin only");
+        require(
+            msg.sender == owner || msg.sender == metadataAdmin || _hasRole(SystemRoles.METADATA_ADMIN_ROLE, msg.sender),
+            "owner/metadata admin only"
+        );
         emit ContractURIUpdated(contractURI, newContractURI);
         contractURI = newContractURI;
     }
 
     function setAssetDocumentURI(string calldata newAssetDocumentURI) external {
-        require(msg.sender == owner || msg.sender == metadataAdmin, "owner/metadata admin only");
+        require(
+            msg.sender == owner || msg.sender == metadataAdmin || _hasRole(SystemRoles.METADATA_ADMIN_ROLE, msg.sender),
+            "owner/metadata admin only"
+        );
         emit AssetDocumentURIUpdated(assetDocumentURI, newAssetDocumentURI);
         assetDocumentURI = newAssetDocumentURI;
     }
 
     function setPolicyURI(string calldata newPolicyURI) external {
-        require(msg.sender == owner || msg.sender == metadataAdmin, "owner/metadata admin only");
+        require(
+            msg.sender == owner || msg.sender == metadataAdmin || _hasRole(SystemRoles.METADATA_ADMIN_ROLE, msg.sender),
+            "owner/metadata admin only"
+        );
         emit PolicyURIUpdated(policyURI, newPolicyURI);
         policyURI = newPolicyURI;
     }
 
     function setTreasury(address newTreasury) external {
-        require(msg.sender == owner || msg.sender == treasuryAdmin, "owner/treasury admin only");
+        require(
+            msg.sender == owner || msg.sender == treasuryAdmin || _hasRole(SystemRoles.TREASURY_ADMIN_ROLE, msg.sender),
+            "owner/treasury admin only"
+        );
         require(newTreasury != address(0), "treasury=0");
         require(newTreasury != treasury, "treasury unchanged");
         _queueAddressUpdate(pendingTreasuryUpdate, TREASURY_UPDATE, newTreasury);
     }
 
     function cancelTreasuryUpdate() external {
-        require(msg.sender == owner || msg.sender == treasuryAdmin, "owner/treasury admin only");
+        require(
+            msg.sender == owner || msg.sender == treasuryAdmin || _hasRole(SystemRoles.TREASURY_ADMIN_ROLE, msg.sender),
+            "owner/treasury admin only"
+        );
         _cancelAddressUpdate(pendingTreasuryUpdate, TREASURY_UPDATE);
     }
 
@@ -239,6 +281,10 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     function _beforeTokenTransfer(address from, address to, uint256) internal view override {
         if (from != address(0) && to != address(0)) {
             require(!paused, "token paused");
+            if (transferRestrictionsEnabled) {
+                require(_isTransferParticipantAllowed(from), "from not allowed");
+                require(_isTransferParticipantAllowed(to), "to not allowed");
+            }
         }
     }
 
@@ -266,5 +312,14 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
         pendingRevenueDistributor = address(0);
 
         emit RevenueDistributorLocked(revenueDistributor, automaticLock);
+    }
+
+    function _hasRole(bytes32 role, address account) internal view returns (bool) {
+        return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _isTransferParticipantAllowed(address account) internal view returns (bool) {
+        return _hasRole(SystemRoles.ALLOWLIST_BYPASS_ROLE, account)
+            || _hasRole(SystemRoles.ELIGIBLE_INVESTOR_ROLE, account);
     }
 }
