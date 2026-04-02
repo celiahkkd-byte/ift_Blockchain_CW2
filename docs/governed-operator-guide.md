@@ -21,6 +21,10 @@ paste the resulting URIs into `.env` with this mapping:
 - `TRANSFER_VENUE_POLICY_URI <- metadata/market-access.json`
 - `MARKET_POLICY_URI <- metadata/market-access.json`
 
+If you are reusing the current repository metadata release, `.env.example`
+already contains the published IPFS URIs. Replace them only when you
+intentionally revise and republish the metadata package.
+
 Also confirm `PRIVATE_KEY` in `.env` is written as `0x` + 64 hex characters.
 This repository's deploy and preflight scripts pass the value directly into
 Foundry and `cast` as a hex private key, so a bare 64-character string is not

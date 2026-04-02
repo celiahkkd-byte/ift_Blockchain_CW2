@@ -71,6 +71,6 @@
     "MARKET_POLICY_URI": "metadata/market-access.json"
   },
   "image_source_file": "assets/svt-system-cover.svg",
-  "image_upload_note": "Upload assets/svt-system-cover.svg to IPFS and replace the image field above with the resulting URI (e.g. ipfs://Qm.../svt-system-cover.svg).",
+  "image_upload_note": "The current image field already points at the published IPFS URI for assets/svt-system-cover.svg. Update it only if the artwork is intentionally republished under a new content address.",
   "disclosure_notice": "This metadata is intended to be edited in-repository, uploaded to IPFS or equivalent content-addressed storage, and then referenced from deployment configuration. Legal enforceability of the underlying revenue rights remains dependent on the off-chain contractual framework."
 }

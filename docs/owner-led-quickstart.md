@@ -24,6 +24,10 @@ Edit the JSON files in `metadata/`:
 Upload to IPFS (or any content-addressed store), then paste the resulting URIs
 into `.env`.
 
+If you are reusing the current repository metadata release, `.env.example`
+already contains the published IPFS URIs. Replace them only when you
+intentionally revise and republish the metadata package.
+
 If a previous deployment failed after any on-chain activity started, prefer a
 clean redeployment over patching the old run. The shortest restart sequence is
 documented in [`redeployment-checklist.md`](redeployment-checklist.md).

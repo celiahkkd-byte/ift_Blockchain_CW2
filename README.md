@@ -117,9 +117,9 @@ edited in-repo, uploaded to IPFS, and then wired into `.env`:
 | `metadata/market-access.json`| `TRANSFER_VENUE_POLICY_URI`  |
 | `metadata/market-access.json`| `MARKET_POLICY_URI`          |
 
-The product image is at `assets/svt-system-cover.svg`. Upload it alongside the
-metadata and update the `image` field in `metadata/contract.json` with the
-resulting URI.
+The product image source file is `assets/svt-system-cover.svg`. The current
+published metadata already points `metadata/contract.json` at its IPFS-backed
+image URI; only update that field if you intentionally republish the artwork.
 
 ---
 
