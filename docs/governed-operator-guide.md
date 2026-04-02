@@ -21,9 +21,9 @@ paste the resulting URIs into `.env` with this mapping:
 - `TRANSFER_VENUE_POLICY_URI <- metadata/market-access.json`
 - `MARKET_POLICY_URI <- metadata/market-access.json`
 
-If you are reusing the current repository metadata release, `.env.example`
-already contains the published IPFS URIs. Replace them only when you
-intentionally revise and republish the metadata package.
+`.env.example` includes example published URIs for the current demo metadata
+package. If you revise the metadata or want a fresh governed deployment
+package, upload the edited source files and replace those URIs before rollout.
 
 Also confirm `PRIVATE_KEY` in `.env` is written as `0x` + 64 hex characters.
 This repository's deploy and preflight scripts pass the value directly into
