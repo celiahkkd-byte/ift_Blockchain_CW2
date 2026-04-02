@@ -1,7 +1,7 @@
 {
   "name": "Steam Revenue Token",
   "description": "Contract-level disclosure metadata for Steam Revenue Token (SVT), a fixed-supply ERC-20 representing pro-rata exposure to ring-fenced industrial steam-network revenue rights allocated to the Steam Network Revenue Pool - Park A reference pool.",
-  "image": "REPLACE_WITH_IPFS_IMAGE_URI",
+  "image": "ipfs://bafkreihlxuu6ld7z7uqspa3ggx76tv26rds33y5pfn27buaznwrs75nsvq/svt-system-cover.svg",
   "external_link": "https://github.com/celiahkkd-byte/ift_Blockchain_CW2",
   "document_type": "Contract Disclosure Metadata",
   "version": "1.0.0",
