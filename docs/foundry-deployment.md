@@ -37,6 +37,11 @@ file for both transfer-venue policy and signed-order market policy. If an
 operator later wants split public disclosures, they can publish separate files
 and point `MARKET_POLICY_URI` elsewhere at that time.
 
+The checked-in `.env.example` includes example published URIs for the current
+demo metadata package. Treat those as defaults only if they match the exact
+metadata bundle you intend to deploy; otherwise update them after editing and
+uploading the source files in `metadata/`.
+
 ## 2. Prepare Environment Variables
 
 Copy:
@@ -61,14 +66,14 @@ Populate:
 - `MATCHING_ENGINE_FEE_RECIPIENT`
 - `MATCHING_ENGINE_MAKER_FEE_BPS`
 - `MATCHING_ENGINE_TAKER_FEE_BPS`
-- final uploaded URI for `metadata/contract.json` in `CONTRACT_URI`
-- final uploaded URI for `metadata/asset.json` in `ASSET_DOCUMENT_URI`
-- final uploaded URI for `metadata/policy.json` in `POLICY_URI`
-- final uploaded URI for `metadata/market-access.json` in
+- uploaded URI for `metadata/contract.json` in `CONTRACT_URI`
+- uploaded URI for `metadata/asset.json` in `ASSET_DOCUMENT_URI`
+- uploaded URI for `metadata/policy.json` in `POLICY_URI`
+- uploaded URI for `metadata/market-access.json` in
   `TRANSFER_VENUE_POLICY_URI`
-- the same final uploaded URI for `metadata/market-access.json` in
-  `MARKET_POLICY_URI` unless a separate signed-order market disclosure file is
-  intentionally published later
+- the same uploaded URI for `metadata/market-access.json` in `MARKET_POLICY_URI`
+  unless a separate signed-order market disclosure file is intentionally
+  published later
 
 The current shell wrappers are fail-closed. They now reject zero-address
 placeholders, malformed private keys, placeholder-style URIs, and incomplete

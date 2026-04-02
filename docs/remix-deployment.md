@@ -12,11 +12,11 @@ For coursework purposes, the deployer should be described consistently as the
 ## 1. Illustrative Parameters
 
 - Settlement token decimals: `6`
-- Settlement token address for Sepolia demonstration: `0x...`
+- Settlement token address for Sepolia demonstration: `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`
 - SVT fixed supply: `1000000000000000000000000`
-- Example sale price: `2500000`
+- Example sale price: `1000000`
 
-The example price above means `2.5` settlement-token units for `1` SVT when the
+The example price above means `1.0` settlement-token units for `1` SVT when the
 settlement asset has `6` decimals.
 
 ## 2. Deployment Order
@@ -47,9 +47,9 @@ Constructor inputs:
 - `treasuryAddress`: wallet that should initially hold the fixed SVT supply
 - `initialSupply`: `1000000000000000000000000`
 - `assetReference`: `Steam Network Revenue Pool - Park A`
-- `contractURI`: `ipfs://steam/contract.json`
-- `assetDocumentURI`: `ipfs://steam/asset.json`
-- `policyURI`: `ipfs://steam/policy.json`
+- `contractURI`: `ipfs://bafkreifcwdwmzkjmauadpnomgeccjnwmx7kaq74iiyf23k5pqbjclfxsjy/contract.json`
+- `assetDocumentURI`: `ipfs://bafkreic7jhha2o5gaj4vb6etunuzlfzy44lzznj67vjaf4mmfuk56lior4/asset.json`
+- `policyURI`: `ipfs://bafkreiebsyuf3532dullevhxvsnwl3f2rynkdfcybjmehatrev3r2xbvda/policy.json`
 
 ### Step 4. Deploy `PrimaryIssuancePool`
 
@@ -59,7 +59,7 @@ Constructor inputs:
 - `saleTokenAddress`: deployed `SteamRevenueToken` address
 - `paymentTokenAddress`: selected ERC-20 settlement token address
 - `initialProceedsRecipient`: SPV proceeds wallet
-- `initialPricePerToken`: `2500000`
+- `initialPricePerToken`: `1000000`
 
 ### Step 5. Deploy `RevenueDistributor`
 
@@ -105,7 +105,7 @@ Constructor inputs:
 - `revenueDistributorAddress`: deployed `RevenueDistributor` address
 - `buybackVaultAddress`: deployed `BuybackVault` address
 - `settlementTokenAddress`: selected ERC-20 settlement token address
-- `transferVenuePolicyURI`: `ipfs://steam/market-access.json`
+- `transferVenuePolicyURI`: `ipfs://bafkreifixidv5zse4x5duk7qpzl2olcrqdk4jn6m3pf3apxrtpxyzwltwa/market-access.json`
 
 This optional layer can:
 
@@ -124,6 +124,11 @@ Deploy, in order:
 - `MarketRiskControls(initialOwner, settlementTokenAddress, marketPolicyURI)`
 - `SettlementRouter(initialOwner)`
 - `MatchingEngine(initialOwner, signedOrderBookAddress, settlementRouterAddress, marketRiskControlsAddress, feeRecipient)`
+
+Use the same policy URI currently wired in `.env.example` for both venue and
+signed-order policy unless you intentionally publish split disclosures:
+
+- `marketPolicyURI`: `ipfs://bafkreifixidv5zse4x5duk7qpzl2olcrqdk4jn6m3pf3apxrtpxyzwltwa/market-access.json`
 
 Then connect the stack by calling:
 
@@ -217,7 +222,7 @@ giving it broader distribution-policy powers.
 
 From the treasury wallet, call:
 
-- `releaseTreasuryInventory(primaryIssuancePoolAddress, 400000000000000000000000, "Initial primary sale tranche")`
+- `releaseTreasuryInventory(primaryIssuancePoolAddress, 100000000000000000000000, "Initial primary sale tranche")`
 
 This keeps the financing path consistent with the fixed-supply design. The
 inventory comes from treasury, not from minting.
@@ -242,8 +247,8 @@ timelock.
 
 From the investor wallet:
 
-- call `approve(primaryIssuancePool, 250000000)` on the settlement token
-- call `purchase(250000000, investor)` on `PrimaryIssuancePool`
+- call `approve(primaryIssuancePool, 100000000)` on the settlement token
+- call `purchase(100000000, investor)` on `PrimaryIssuancePool`
 
 You can also use:
 
