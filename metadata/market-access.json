@@ -1,6 +1,6 @@
 {
   "name": "SVT Transfer Venue and Market Access Policy",
-  "description": "Project-owned market access metadata for Steam Revenue Token (SVT) Protocol V2. This file covers both transfer-venue policy and signed-order market policy unless the operator later chooses to publish split documents.",
+  "description": "Project-owned market access metadata for Steam Revenue Token (SVT). This file covers both transfer-venue policy and signed-order market policy unless the operator later chooses to publish split documents.",
   "document_type": "Transfer Venue and Market Policy Metadata",
   "project": "Steam Revenue Tokenisation",
   "issuer_role": "SPV issuer",

@@ -52,8 +52,8 @@ Fill in at minimum:
 | `TOKEN_INITIAL_SUPPLY`    | Fixed supply in smallest unit (e.g. 1e24)        |
 | `SALE_INVENTORY`          | Inventory released to PrimaryIssuancePool        |
 | `TOKEN_PRICE`             | Price per token in settlement-token smallest unit|
-| `REQUIRED_CLAIM_RESERVE_FLOOR` | Claim-support floor used by V2 distress logic |
-| `REQUIRED_BUYBACK_RESERVE_FLOOR` | Buyback-support floor used by V2 distress logic |
+| `REQUIRED_CLAIM_RESERVE_FLOOR` | Claim-support floor used by distress logic |
+| `REQUIRED_BUYBACK_RESERVE_FLOOR` | Buyback-support floor used by distress logic |
 | `MIN_CLAIM_RESERVE_COVERAGE_BPS` | Minimum claim coverage ratio before Distress |
 | `MIN_BUYBACK_RESERVE_COVERAGE_BPS` | Minimum buyback coverage ratio before Distress |
 | `MAX_REPORTING_DEFAULTS`  | Number of defaulted periods tolerated before Distress |
@@ -87,7 +87,7 @@ This checks:
 - deployer native balance
 - optional settlement-token balance threshold
 - local build and full test suite
-- V2 distress/liquidation threshold configuration completeness
+- distress/liquidation threshold configuration completeness
 
 Fix any failures before deploying.
 
@@ -101,9 +101,9 @@ This now runs the same preflight first, then broadcasts `script/Deploy.s.sol`
 to the configured RPC using `--slow --broadcast -vv`. On success, the console
 prints a clean address summary and the broadcast record path.
 
-`SVT Protocol V2` should be treated as a fresh deployment version. If an older
-Sepolia rollout exists, prefer redeploying the full module suite rather than
-trying to retrofit only the controller parameters.
+This lifecycle/distress upgrade should be treated as a fresh deployment. If an
+older Sepolia rollout exists, prefer redeploying the full module suite rather
+than trying to retrofit only the controller parameters.
 
 ## 5. Verify
 

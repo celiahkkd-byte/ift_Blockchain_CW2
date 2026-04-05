@@ -1,6 +1,6 @@
 {
   "name": "Steam Network Revenue Pool - Park A",
-  "description": "Asset-level disclosure metadata for the revenue pool referenced by Steam Revenue Token (SVT) Protocol V2. The referenced asset is a ring-fenced revenue entitlement over an industrial steam-network operating pool rather than direct title to plant or land.",
+  "description": "Asset-level disclosure metadata for the revenue pool referenced by Steam Revenue Token (SVT). The referenced asset is a ring-fenced revenue entitlement over an industrial steam-network operating pool rather than direct title to plant or land.",
   "document_type": "Asset Disclosure Metadata",
   "project": "Steam Revenue Tokenisation",
   "asset_reference": "Steam Network Revenue Pool - Park A",

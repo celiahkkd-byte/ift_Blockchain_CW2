@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {RevenueDistributor} from "../contracts/RevenueDistributor.sol";
 import {SystemTestBase} from "./utils/SystemTestBase.sol";
 
-contract ProtocolLifecycleV2Test is SystemTestBase {
+contract ProtocolLifecycleTest is SystemTestBase {
     function testScheduledPeriodRequiresReportBeforeDeposit() public {
         uint256 dueAt = block.timestamp + 3 days;
         distributor.schedulePeriodObligation("2026-05", dueAt, 100 * 1e6, true, true);

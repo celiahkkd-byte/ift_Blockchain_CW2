@@ -129,8 +129,9 @@ new minting. The key distinction is:
 
 ## 5. Rights, Obligations, and Incentives
 
-The tokenomics should no longer be read only as the holder's rule set. Protocol
-V2 makes the issuer/operator-side obligation structure explicit as well.
+The tokenomics should no longer be read only as the holder's rule set. The
+current design makes the issuer/operator-side obligation structure explicit as
+well.
 
 ### Holder-side position
 
@@ -149,7 +150,7 @@ The holder-side economics remain:
 
 ### Issuer/operator-side obligations
 
-Protocol V2 now expresses structured issuer/operator duties on-chain:
+The current protocol now expresses structured issuer/operator duties on-chain:
 
 - each formal revenue period can be scheduled with a due date and a minimum
   deposit expectation,

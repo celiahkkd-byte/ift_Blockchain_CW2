@@ -1,6 +1,6 @@
 {
   "name": "SVT Issuance, Governance, and Value-Support Policy",
-  "description": "Policy metadata for Steam Revenue Token (SVT) Protocol V2 covering issuance discipline, treasury controls, issuer/operator obligations, governed rollout, threshold-based distress/liquidation controls, market access assumptions, and optional buyback support.",
+  "description": "Policy metadata for Steam Revenue Token (SVT) covering issuance discipline, treasury controls, issuer/operator obligations, governed rollout, threshold-based distress/liquidation controls, market access assumptions, and optional buyback support.",
   "document_type": "Policy Metadata",
   "project": "Steam Revenue Tokenisation",
   "token_name": "Steam Revenue Token",
@@ -68,7 +68,7 @@
     "distress_effect": "Distress closes or restricts issuance and venue-led market activity while preserving reporting, corrective deposits, and holder claim functionality.",
     "liquidation_effect": "Liquidation prohibits new issuance, restricts ordinary transfer/trading surfaces, accepts liquidation proceeds, and routes residual value through holder-side liquidation claims plus any configured residual recipient allocation.",
     "closure_rule": "Closed is only intended after the remaining ordinary and liquidation claim balances have been reconciled.",
-    "burn_rule": "Protocol V2 does not require a mandatory liquidation burn path; liquidation is settled through explicit proceeds funding, claim accounting, and closure logic."
+    "burn_rule": "The protocol does not require a mandatory liquidation burn path; liquidation is settled through explicit proceeds funding, claim accounting, and closure logic."
   },
   "metadata_publication_policy": {
     "authoritative_source_rule": "metadata/contract.json, metadata/asset.json, metadata/policy.json, and metadata/market-access.json are the project-owned source files that should be edited before upload.",
@@ -81,5 +81,5 @@
     },
     "publication_rule": "Operators should upload the edited JSON files to IPFS or equivalent content-addressed storage and then paste the resulting URIs into deployment configuration."
   },
-  "disclaimer": "This policy metadata is intended to be the authoritative in-project disclosure source for deployment and operator use. SVT Protocol V2 should be deployed as a new version rather than treated as an in-place patch to an earlier Sepolia rollout. This metadata does not by itself create legal rights beyond the product design and off-chain documentation."
+  "disclaimer": "This policy metadata is intended to be the authoritative in-project disclosure source for deployment and operator use. The current lifecycle upgrade should be deployed as a new system rather than treated as an in-place patch to an earlier Sepolia rollout. This metadata does not by itself create legal rights beyond the product design and off-chain documentation."
 }

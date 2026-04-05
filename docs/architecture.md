@@ -654,7 +654,7 @@ The recommended posture mapping is:
   distributor and buyback,
 - full stop -> additionally pause token transfers.
 
-Protocol V2 adds a threshold-driven lifecycle on top of that matrix:
+The current protocol adds a threshold-driven lifecycle on top of that matrix:
 
 - `Normal` -> ordinary issuance, transfer, reporting, deposit, and claim flow,
 - `Distress` -> issuance and venue-led trading closed; reporting, corrective

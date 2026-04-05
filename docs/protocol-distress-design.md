@@ -1,8 +1,8 @@
-# SVT Protocol V2 Design Note
+# SVT Distress and Obligation Design Note
 
 ## Purpose
 
-`SVT Protocol V2` is a redeploy-required upgrade of the existing revenue-right
+This design is a redeploy-required upgrade of the existing revenue-right
 architecture. It preserves the ERC-20 product structure and the modular sale,
 distribution, buyback, market, governance, and analytics layers, but adds two
 new product controls:
@@ -10,8 +10,8 @@ new product controls:
 - explicit issuer/operator obligations for each revenue period, and
 - a threshold-based distress and liquidation lifecycle.
 
-This version is not a parameter-only revision. It should be treated as a fresh
-deployment version with new wiring and new operator expectations.
+This is not a parameter-only revision. It should be treated as a fresh
+deployment with new wiring and new operator expectations.
 
 ## 1. New Obligation Model
 
@@ -137,11 +137,12 @@ The lifecycle controller exposes these conditions through
   lifecycle state of the market stack.
 - `SteamRevenueAnalytics`
   Remains a read-only inspection layer; it should be interpreted together with
-  the lifecycle controller and distributor state in V2.
+  the lifecycle controller and distributor state in the current lifecycle
+  design.
 
 ## 5. Deployment and Redeployment Implications
 
-This version should be deployed as a new system. The intended operator posture
+This design should be deployed as a new system. The intended operator posture
 is to redeploy the full module suite:
 
 - `SteamRevenueToken`
@@ -157,13 +158,13 @@ is to redeploy the full module suite:
 - `MatchingEngine`
 - `SteamRevenueAnalytics`
 
-That full redeployment posture is preferred because lifecycle-controller wiring,
-distress-threshold configuration, and obligation-state expectations are now part
-of the versioned protocol design rather than optional post-hoc tweaks.
+That full redeployment posture is preferred because lifecycle-controller
+wiring, distress-threshold configuration, and obligation-state expectations are
+now part of the protocol design rather than optional post-hoc tweaks.
 
 ## 6. Environment and Bootstrap Requirements
 
-The new deployment version requires these additional environment variables:
+The deployment requires these additional environment variables:
 
 - `REQUIRED_CLAIM_RESERVE_FLOOR`
 - `REQUIRED_BUYBACK_RESERVE_FLOOR`
@@ -178,7 +179,7 @@ enters service with the same lifecycle configuration.
 
 ## 7. Liquidation Settlement Treatment
 
-Protocol V2 does not require a mandatory liquidation burn path. Liquidation is
+The protocol does not require a mandatory liquidation burn path. Liquidation is
 implemented through:
 
 - a dedicated liquidation-proceeds deposit path,

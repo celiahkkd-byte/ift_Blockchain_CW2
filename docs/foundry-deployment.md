@@ -85,9 +85,9 @@ The current shell wrappers are fail-closed. They now reject zero-address
 placeholders, malformed private keys, placeholder-style URIs, and incomplete
 governed address books before `forge script` starts.
 
-For `SVT Protocol V2`, those wrappers also require the distress/liquidation
-threshold parameters above. This version should be treated as a new deployment
-version rather than as an in-place patch to an older Sepolia deployment.
+Those wrappers also require the distress/liquidation threshold parameters
+above. This lifecycle upgrade should be treated as a new deployment rather
+than as an in-place patch to an older Sepolia deployment.
 
 Recommended operator discipline:
 
@@ -252,7 +252,7 @@ Those scripts queue and execute a single batch that:
 - grants guardian roles to `SystemEmergencyController`,
 - wires `SystemEmergencyController` as the lifecycle controller for the
   issuance, distribution, buyback, and market modules,
-- configures the V2 reserve floors, coverage thresholds, reporting-default
+- configures the reserve floors, coverage thresholds, reporting-default
   threshold, and distress cure period,
 - optionally grants delegated admin roles and a delegated
   `TransferVenueRegistry.registryAdmin`,
@@ -368,7 +368,7 @@ Record:
    `SteamRevenueToken`, `PrimaryIssuancePool`, `RevenueDistributor`,
    `BuybackVault`, `SecondaryTradingVenue`, `MarketRiskControls`, and
    `MatchingEngine`.
-7. Confirm the V2 threshold configuration on `SystemEmergencyController`:
+7. Confirm the threshold configuration on `SystemEmergencyController`:
    `requiredClaimReserveFloor`, `requiredBuybackReserveFloor`,
    `minimumClaimReserveCoverageBps`, `minimumBuybackReserveCoverageBps`,
    `maxReportingDefaults`, and `distressCurePeriod`.

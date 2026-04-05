@@ -2,7 +2,7 @@
 
 > Tokenised industrial steam-network revenue-right system — fixed-supply ERC-20
 > with governed issuance, distribution, redemption, secondary-market layers,
-> and a V2 obligation/distress lifecycle.
+> and an obligation/distress lifecycle.
 
 <p align="center">
   <img src="assets/svt-system-cover.svg" alt="SVT System Overview" width="800"/>
@@ -34,11 +34,10 @@ recovery, emergency, and accounting paths, but a real launch would still require
 a multisig owner, a formal migration playbook, and an approved settlement-token
 policy.
 
-The current repository state implements `SVT Protocol V2`: a redeploy-required
-version that adds formal issuer/operator reporting obligations and a
-threshold-based `Normal -> Distress -> Liquidation -> Closed` lifecycle. The
-design note is at
-[docs/protocol-v2-distress-design.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/protocol-v2-distress-design.md).
+The current repository state includes a redeploy-required lifecycle upgrade
+that adds formal issuer/operator reporting obligations and a threshold-based
+`Normal -> Distress -> Liquidation -> Closed` lifecycle. The design note is at
+[docs/protocol-distress-design.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/protocol-distress-design.md).
 
 ---
 

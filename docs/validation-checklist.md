@@ -83,7 +83,7 @@ Before submission, confirm:
 - if `SystemEmergencyController` is deployed, it is also intentionally wired as
   the lifecycle controller on the token, sale, distributor, buyback, venue,
   market-risk, and matching-engine modules,
-- the configured V2 reserve floors, coverage ratios, reporting-default
+- the configured reserve floors, coverage ratios, reporting-default
   threshold, and distress cure period on `SystemEmergencyController` match the
   reviewed deployment values,
 - if `SystemEmergencyController` is role-managed, `EMERGENCY_OPERATOR_ROLE` is
@@ -118,7 +118,7 @@ demonstrated:
   by the sale or token layer as intended,
 - `depositRevenue(...)` and `depositGrossRevenue(...)` live in
   `RevenueDistributor`, not in the token itself,
-- if the V2 obligation path is used, `schedulePeriodObligation(...)` and
+- if the formal obligation path is used, `schedulePeriodObligation(...)` and
   `filePeriodReport(...)` are exercised coherently before the relevant deposit,
 - magnified per-share accounting remains within its signed-correction bound so
   transfer hooks and claims cannot deadlock from unchecked growth,
@@ -152,7 +152,7 @@ demonstrated:
   paths exist in the distributor and buyback layers,
 - if `SystemEmergencyController` is deployed, its settlement-token, market, and
   full-stop postures produce the intended coordinated freezes,
-- if the V2 lifecycle path is used, reserve shortfall, reporting default,
+- if the lifecycle path is used, reserve shortfall, reporting default,
   distress cure, liquidation proceeds, and closure transitions behave as
   intended,
 - `fundBuybackReserve(...)` preloads reserve liquidity in `BuybackVault`,
@@ -225,7 +225,7 @@ At the time of writing, the repository test suite covers:
   signed-order fill ceilings,
 - coordinated emergency postures across token, sale, distributor, buyback, and
   secondary venue,
-- V2 lifecycle tests for reporting default, reserve or shortfall triggers,
+- lifecycle tests for reporting default, reserve or shortfall triggers,
   Distress entry, Distress cure, liquidation proceeds, and closure,
 - full cross-module lifecycle behaviour.
 - timelock-owned production deployment, central role assignments, allowlist

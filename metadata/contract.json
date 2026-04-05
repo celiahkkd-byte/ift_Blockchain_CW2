@@ -1,11 +1,9 @@
 {
   "name": "Steam Revenue Token",
-  "description": "Contract-level disclosure metadata for Steam Revenue Token (SVT) Protocol V2, a fixed-supply ERC-20 representing pro-rata exposure to ring-fenced industrial steam-network revenue rights allocated to the Steam Network Revenue Pool - Park A reference pool, with formal period obligations and a threshold-based distress/liquidation lifecycle.",
+  "description": "Contract-level disclosure metadata for Steam Revenue Token (SVT), a fixed-supply ERC-20 representing pro-rata exposure to ring-fenced industrial steam-network revenue rights allocated to the Steam Network Revenue Pool - Park A reference pool, with formal period obligations and a threshold-based distress/liquidation lifecycle.",
   "image": "ipfs://bafkreihlxuu6ld7z7uqspa3ggx76tv26rds33y5pfn27buaznwrs75nsvq/svt-system-cover.svg",
   "external_link": "https://github.com/celiahkkd-byte/ift_Blockchain_CW2",
   "document_type": "Contract Disclosure Metadata",
-  "version": "2.0.0",
-  "protocol_version": "SVT Protocol V2",
   "project": "Steam Revenue Tokenisation",
   "network": "Ethereum Sepolia",
   "token_name": "Steam Revenue Token",
@@ -73,7 +71,7 @@
     "asset_disclosure_source": "metadata/asset.json",
     "policy_source": "metadata/policy.json",
     "transfer_venue_policy_source": "metadata/market-access.json",
-    "design_note_source": "docs/protocol-v2-distress-design.md"
+    "design_note_source": "docs/protocol-distress-design.md"
   },
   "deployment_uri_mapping": {
     "CONTRACT_URI": "metadata/contract.json",
@@ -84,5 +82,5 @@
   },
   "image_source_file": "assets/svt-system-cover.svg",
   "image_upload_note": "Upload assets/svt-system-cover.svg to IPFS and replace the image field above with the resulting URI (e.g. ipfs://Qm.../svt-system-cover.svg).",
-  "disclosure_notice": "This metadata is intended to be edited in-repository, uploaded to IPFS or equivalent content-addressed storage, and then referenced from deployment configuration. SVT Protocol V2 is a redeploy-required lifecycle upgrade rather than an in-place parameter tweak. Legal enforceability of the underlying revenue rights remains dependent on the off-chain contractual framework."
+  "disclosure_notice": "This metadata is intended to be edited in-repository, uploaded to IPFS or equivalent content-addressed storage, and then referenced from deployment configuration. The current lifecycle upgrade is redeploy-required rather than an in-place parameter tweak. Legal enforceability of the underlying revenue rights remains dependent on the off-chain contractual framework."
 }

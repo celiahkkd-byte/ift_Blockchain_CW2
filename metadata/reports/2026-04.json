@@ -1,6 +1,6 @@
 {
   "name": "SVT Distribution Report 2026-04",
-  "description": "Illustrative monthly disclosure metadata linked to an on-chain Steam Revenue Token Protocol V2 revenue deposit for the April 2026 accounting period.",
+  "description": "Illustrative monthly disclosure metadata linked to an on-chain Steam Revenue Token revenue deposit for the April 2026 accounting period.",
   "document_type": "Distribution Report Metadata",
   "report_type": "Monthly eligible revenue distribution",
   "period": "2026-04",
@@ -9,7 +9,6 @@
   "token_name": "Steam Revenue Token",
   "token_symbol": "SVT",
   "reporting_entity_role": "SPV issuer",
-  "protocol_version": "SVT Protocol V2",
   "obligation_context": {
     "period_label": "2026-04",
     "report_hash_algorithm": "KECCAK256",

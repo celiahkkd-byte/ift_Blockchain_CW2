@@ -30,8 +30,7 @@ This repository's deploy and preflight scripts pass the value directly into
 Foundry and `cast` as a hex private key, so a bare 64-character string is not
 the expected format here.
 
-For `SVT Protocol V2`, also populate the lifecycle-threshold variables in
-`.env` before bootstrap:
+Also populate the lifecycle-threshold variables in `.env` before bootstrap:
 
 - `REQUIRED_CLAIM_RESERVE_FLOOR`
 - `REQUIRED_BUYBACK_RESERVE_FLOOR`
@@ -50,7 +49,7 @@ This checks:
 
 - `zsh`, `forge`, `cast`, and `curl`,
 - `.env` completeness and address formatting,
-- V2 distress/liquidation threshold configuration,
+- distress/liquidation threshold configuration,
 - RPC reachability,
 - timelock-owner code presence,
 - deployer testnet ETH balance,
@@ -84,7 +83,7 @@ call `CoreTimelock.disableOwnerBypass()` from `TIMELOCK_OWNER` before the final
 release gate.
 
 The governed bootstrap batch now also wires `SystemEmergencyController` as the
-lifecycle controller across the restricted modules and sets the V2 reserve,
+lifecycle controller across the restricted modules and sets the reserve,
 coverage, reporting-default, and cure-window thresholds.
 
 ## 3. What Successful Completion Looks Like
