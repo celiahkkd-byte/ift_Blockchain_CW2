@@ -86,10 +86,13 @@ Primary responsibilities:
 - settlement-token custody for holder claims,
 - two-step token binding during the pre-live stage,
 - `depositRevenue(...)` and `depositGrossRevenue(...)`,
+- formal period obligations through `schedulePeriodObligation(...)` and
+  `filePeriodReport(...)`,
 - holder-share and residual-share accounting,
 - period uniqueness,
 - canonical period identifiers,
 - report URI / hash anchoring with explicit hash-algorithm tagging,
+- on-chain reporting-default detection and liquidation-proceeds accounting,
 - capped magnified per-share growth so signed transfer corrections and claims
   stay within safe accounting bounds,
 - distribution snapshots and records,
@@ -273,6 +276,9 @@ Primary responsibilities:
 
 - coordinate named emergency postures across the token, sale, distribution,
   buyback, custodial secondary-venue, and signed-order execution layers,
+- measure reserve coverage, payout shortfall, reporting defaults, and cure
+  failure through a protocol lifecycle state machine,
+- move the system between `Normal`, `Distress`, `Liquidation`, and `Closed`,
 - let a designated emergency actor trigger a coherent response to a settlement
   incident, venue incident, cash-flow incident, or full-stop event,
 - keep emergency orchestration separate from asset custody and routine
@@ -627,12 +633,14 @@ The intended lifecycle is:
 2. fixed-supply issuance,
 3. treasury-inventory allocation,
 4. primary sale,
-5. off-chain reporting,
+5. period-obligation scheduling and reporting,
 6. on-chain revenue deposit and disclosure anchoring,
 7. holder claim,
 8. secondary transfer or OTC exit,
 9. optional funded buyback / redemption,
-10. optional supply retirement through burn.
+10. threshold-driven Distress if coverage or reporting fails,
+11. liquidation funding and holder residual claims if cure fails,
+12. final protocol closure once balances reconcile.
 
 ## 10. Emergency State Matrix
 
@@ -645,6 +653,15 @@ The recommended posture mapping is:
 - settlement-token incident -> close sale and secondary trading, pause
   distributor and buyback,
 - full stop -> additionally pause token transfers.
+
+Protocol V2 adds a threshold-driven lifecycle on top of that matrix:
+
+- `Normal` -> ordinary issuance, transfer, reporting, deposit, and claim flow,
+- `Distress` -> issuance and venue-led trading closed; reporting, corrective
+  deposits, and holder claims remain live,
+- `Liquidation` -> ordinary market activity restricted; liquidation proceeds
+  and holder residual claims remain live,
+- `Closed` -> no further ordinary operation.
 
 The detailed matrix is documented in
 [emergency-matrix.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/emergency-matrix.md).

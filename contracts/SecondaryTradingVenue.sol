@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {ISecondaryTradingVenueMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
@@ -29,6 +30,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     address public marketAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     bool public marketClosed;
     bool public migrationMarketCloseLocked;
@@ -42,6 +44,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     event MarketAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationMarketCloseLockUpdated(bool locked);
     event MarketStatusUpdated(bool marketClosed);
@@ -144,6 +147,12 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         roleManager = newRoleManager;
     }
 
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
+    }
+
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
         require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
         emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
@@ -165,7 +174,8 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
             );
         } else {
             require(
-                msg.sender == owner || msg.sender == marketAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
+                msg.sender == owner || msg.sender == marketAdmin || msg.sender == lifecycleController
+                    || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
                 "owner/market admin only"
             );
             require(!migrationMarketCloseLocked, "migration close locked");
@@ -191,6 +201,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         nonReentrant
         returns (uint256 listingId)
     {
+        require(_protocolState() == 0, "protocol restricted");
         require(!marketClosed, "market closed");
         require(tokenAmount > 0, "tokenAmount=0");
         require(unitPrice > 0, "unitPrice=0");
@@ -218,6 +229,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     }
 
     function updateListingPrice(uint256 listingId, uint256 newUnitPrice) external {
+        require(_protocolState() == 0, "protocol restricted");
         Listing storage listing = _listings[listingId];
         require(msg.sender == listing.seller, "seller only");
         require(listing.active, "listing inactive");
@@ -228,6 +240,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     }
 
     function updateListingExpiry(uint256 listingId, uint256 newExpiry) external {
+        require(_protocolState() == 0, "protocol restricted");
         Listing storage listing = _listings[listingId];
         require(msg.sender == listing.seller, "seller only");
         require(listing.active, "listing inactive");
@@ -267,6 +280,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         nonReentrant
         returns (uint256 settlementAmount)
     {
+        require(_protocolState() == 0, "protocol restricted");
         require(!marketClosed, "market closed");
         require(recipient != address(0), "recipient=0");
 
@@ -337,5 +351,13 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
 
     function _hasRole(bytes32 role, address account) internal view returns (bool) {
         return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 }

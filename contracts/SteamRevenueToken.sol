@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {IRevenueDistributorHook} from "./interfaces/IRevenueDistributorHook.sol";
 import {IRevenueDistributorState} from "./interfaces/IRevenueDistributorState.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
@@ -31,6 +32,7 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     address public treasuryAdmin;
     address public pauseGuardian;
     address public roleManager;
+    address public lifecycleController;
     bool public transferRestrictionsEnabled;
     PendingAddressUpdate public pendingTreasuryUpdate;
 
@@ -52,6 +54,7 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     event TreasuryAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event PauseGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event TransferRestrictionsUpdated(bool enabled);
     event RevenueDistributorProposed(
         address indexed currentDistributor,
@@ -118,6 +121,12 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     function setPauseGuardian(address newGuardian) external onlyOwner {
         emit PauseGuardianUpdated(pauseGuardian, newGuardian);
         pauseGuardian = newGuardian;
+    }
+
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
     }
 
     function setGovernanceDelay(uint256 newDelay) external onlyOwner {
@@ -279,8 +288,15 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
     }
 
     function _beforeTokenTransfer(address from, address to, uint256) internal view override {
-        if (from != address(0) && to != address(0)) {
+        if (_protocolState() >= 2 && from != address(0)) {
+            revert("protocol winding down");
+        }
+
+        if (from != address(0)) {
             require(!paused, "token paused");
+        }
+
+        if (from != address(0) && to != address(0)) {
             if (transferRestrictionsEnabled) {
                 require(_isTransferParticipantAllowed(from), "from not allowed");
                 require(_isTransferParticipantAllowed(to), "to not allowed");
@@ -316,6 +332,14 @@ contract SteamRevenueToken is ERC20Base, Owned, TimelockedGovernance, Timelocked
 
     function _hasRole(bytes32 role, address account) internal view returns (bool) {
         return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 
     function _isTransferParticipantAllowed(address account) internal view returns (bool) {

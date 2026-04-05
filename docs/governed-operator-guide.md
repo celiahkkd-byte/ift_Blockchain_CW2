@@ -30,6 +30,16 @@ This repository's deploy and preflight scripts pass the value directly into
 Foundry and `cast` as a hex private key, so a bare 64-character string is not
 the expected format here.
 
+For `SVT Protocol V2`, also populate the lifecycle-threshold variables in
+`.env` before bootstrap:
+
+- `REQUIRED_CLAIM_RESERVE_FLOOR`
+- `REQUIRED_BUYBACK_RESERVE_FLOOR`
+- `MIN_CLAIM_RESERVE_COVERAGE_BPS`
+- `MIN_BUYBACK_RESERVE_COVERAGE_BPS`
+- `MAX_REPORTING_DEFAULTS`
+- `DISTRESS_CURE_PERIOD`
+
 After that, run the governed preflight:
 
 ```bash
@@ -40,6 +50,7 @@ This checks:
 
 - `zsh`, `forge`, `cast`, and `curl`,
 - `.env` completeness and address formatting,
+- V2 distress/liquidation threshold configuration,
 - RPC reachability,
 - timelock-owner code presence,
 - deployer testnet ETH balance,
@@ -72,6 +83,10 @@ If `EXPECT_OWNER_BYPASS_DISABLED=true`, the script will stop and tell you to
 call `CoreTimelock.disableOwnerBypass()` from `TIMELOCK_OWNER` before the final
 release gate.
 
+The governed bootstrap batch now also wires `SystemEmergencyController` as the
+lifecycle controller across the restricted modules and sets the V2 reserve,
+coverage, reporting-default, and cure-window thresholds.
+
 ## 3. What Successful Completion Looks Like
 
 Run the governed release gate:
@@ -93,6 +108,7 @@ The summary should report:
 - `bootstrap consistency: PASS`
 - `core modules ownership: PASS`
 - `market stack wiring: PASS`
+- `lifecycle thresholds and controller wiring: PASS` in the detailed bootstrap validator path
 
 ## 4. Where To Look When Something Fails
 

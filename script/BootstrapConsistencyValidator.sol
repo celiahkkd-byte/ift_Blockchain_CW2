@@ -25,6 +25,12 @@ library BootstrapConsistencyValidator {
         bool investorEligibilityEnforced;
         uint256 maxProtocolFeeBps;
         address feeRecipient;
+        uint256 requiredClaimReserveFloor;
+        uint256 requiredBuybackReserveFloor;
+        uint256 minimumClaimReserveCoverageBps;
+        uint256 minimumBuybackReserveCoverageBps;
+        uint256 maxReportingDefaults;
+        uint256 distressCurePeriod;
     }
 
     function validate(
@@ -76,6 +82,31 @@ library BootstrapConsistencyValidator {
         require(MarketRiskControls(addresses.marketRiskControls).roleManager() == addresses.roleManager, "risk controls role manager mismatch");
         require(MatchingEngine(addresses.matchingEngine).roleManager() == addresses.roleManager, "matching engine role manager mismatch");
         require(SystemEmergencyController(addresses.emergencyController).roleManager() == addresses.roleManager, "controller role manager mismatch");
+        require(
+            SteamRevenueToken(addresses.token).lifecycleController() == addresses.emergencyController,
+            "token lifecycle mismatch"
+        );
+        require(
+            PrimaryIssuancePool(addresses.pool).lifecycleController() == addresses.emergencyController,
+            "pool lifecycle mismatch"
+        );
+        require(
+            RevenueDistributor(addresses.distributor).lifecycleController() == addresses.emergencyController,
+            "distributor lifecycle mismatch"
+        );
+        require(BuybackVault(addresses.vault).lifecycleController() == addresses.emergencyController, "vault lifecycle mismatch");
+        require(
+            SecondaryTradingVenue(addresses.secondaryVenue).lifecycleController() == addresses.emergencyController,
+            "secondary venue lifecycle mismatch"
+        );
+        require(
+            MarketRiskControls(addresses.marketRiskControls).lifecycleController() == addresses.emergencyController,
+            "risk controls lifecycle mismatch"
+        );
+        require(
+            MatchingEngine(addresses.matchingEngine).lifecycleController() == addresses.emergencyController,
+            "matching engine lifecycle mismatch"
+        );
 
         require(PrimaryIssuancePool(addresses.pool).migrationCoordinator() == addresses.migrationCoordinator, "pool migration mismatch");
         require(RevenueDistributor(addresses.distributor).migrationCoordinator() == addresses.migrationCoordinator, "distributor migration mismatch");
@@ -198,6 +229,30 @@ library BootstrapConsistencyValidator {
 
         require(address(controller.matchingEngine()) == addresses.matchingEngine, "controller matching engine mismatch");
         require(address(controller.marketRiskControls()) == addresses.marketRiskControls, "controller risk controls mismatch");
+        require(
+            controller.requiredClaimReserveFloor() == runtimeExpectations.requiredClaimReserveFloor,
+            "claim reserve floor mismatch"
+        );
+        require(
+            controller.requiredBuybackReserveFloor() == runtimeExpectations.requiredBuybackReserveFloor,
+            "buyback reserve floor mismatch"
+        );
+        require(
+            controller.minimumClaimReserveCoverageBps() == runtimeExpectations.minimumClaimReserveCoverageBps,
+            "claim coverage mismatch"
+        );
+        require(
+            controller.minimumBuybackReserveCoverageBps() == runtimeExpectations.minimumBuybackReserveCoverageBps,
+            "buyback coverage mismatch"
+        );
+        require(
+            controller.maxReportingDefaults() == runtimeExpectations.maxReportingDefaults,
+            "reporting default threshold mismatch"
+        );
+        require(
+            controller.distressCurePeriod() == runtimeExpectations.distressCurePeriod,
+            "distress cure period mismatch"
+        );
 
         _requireVenueState(
             venueRegistry,

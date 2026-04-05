@@ -57,6 +57,23 @@ contract RevenueDistributor is
         string periodLabel;
     }
 
+    struct PeriodObligation {
+        uint256 dueAt;
+        uint256 minimumDepositAmount;
+        bool transferComplianceRequired;
+        bool venueComplianceRequired;
+        bool reportFiled;
+        bool depositSatisfied;
+        bool transferComplianceAttested;
+        bool venueComplianceAttested;
+        uint256 reportedAt;
+        uint256 depositedAmount;
+        string periodLabel;
+        string reportURI;
+        bytes32 reportHash;
+        ReportHashAlgorithm reportHashAlgorithm;
+    }
+
     struct GrossRevenueContext {
         uint256 holderAmount;
         uint256 residualAmount;
@@ -83,6 +100,7 @@ contract RevenueDistributor is
     address public venueRegistryAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     uint256 public holderRevenueShareBps;
     address public residualRevenueRecipient;
@@ -97,14 +115,27 @@ contract RevenueDistributor is
     uint256 public totalRevenueClaimed;
     uint256 public totalResidualRevenueAllocated;
     uint256 public magnifiedRevenuePerShare;
+    bool public liquidationActive;
+    bool public protocolClosed;
+    uint256 public liquidationActivatedAt;
+    uint256 public protocolClosedAt;
+    uint256 public totalLiquidationGrossReported;
+    uint256 public totalLiquidationDeposited;
+    uint256 public totalLiquidationClaimed;
+    uint256 public totalLiquidationResidualAllocated;
+    uint256 public magnifiedLiquidationPerShare;
 
     mapping(address => int256) public magnifiedRevenueCorrections;
+    mapping(address => int256) public magnifiedLiquidationCorrections;
     mapping(address => uint256) public withdrawnRevenue;
+    mapping(address => uint256) public withdrawnLiquidationRevenue;
     mapping(address => bool) public secondaryMarketVenueExcluded;
     mapping(bytes32 => bool) private _processedDistributionPeriods;
+    mapping(bytes32 => PeriodObligation) private _periodObligations;
 
     DistributionRecord[] private _distributionHistory;
     DistributionSnapshot[] private _distributionSnapshots;
+    bytes32[] private _periodObligationKeys;
 
     event Paused(address indexed account);
     event Unpaused(address indexed account);
@@ -113,6 +144,7 @@ contract RevenueDistributor is
     event VenueRegistryAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationFreezeUpdated(bool depositsFrozen, bool claimsFrozen);
     event HolderRevenueShareUpdated(uint256 previousShareBps, uint256 newShareBps);
@@ -144,6 +176,38 @@ contract RevenueDistributor is
         ReportHashAlgorithm reportHashAlgorithm
     );
     event RevenueClaimed(address indexed caller, address indexed account, uint256 amount);
+    event PeriodObligationScheduled(
+        bytes32 indexed periodKey,
+        string periodLabel,
+        uint256 dueAt,
+        uint256 minimumDepositAmount,
+        bool transferComplianceRequired,
+        bool venueComplianceRequired
+    );
+    event PeriodReportFiled(
+        bytes32 indexed periodKey,
+        string periodLabel,
+        string reportURI,
+        bytes32 indexed reportHash,
+        ReportHashAlgorithm reportHashAlgorithm,
+        bool transferComplianceAttested,
+        bool venueComplianceAttested
+    );
+    event PeriodDepositProgress(
+        bytes32 indexed periodKey, string periodLabel, uint256 depositedAmount, uint256 minimumDepositAmount, bool satisfied
+    );
+    event LiquidationActivated(address indexed caller, uint256 activatedAt);
+    event LiquidationProceedsDeposited(
+        uint256 grossAmount,
+        uint256 holderAmount,
+        uint256 residualAmount,
+        string periodLabel,
+        string reportURI,
+        bytes32 indexed reportHash,
+        ReportHashAlgorithm reportHashAlgorithm
+    );
+    event LiquidationClaimed(address indexed caller, address indexed account, uint256 amount);
+    event ProtocolClosed(address indexed caller, uint256 closedAt);
     event DistributionPeriodRegistered(string periodLabel, bytes32 indexed periodKey);
     event DistributionSnapshotRecorded(
         uint256 indexed snapshotIndex,
@@ -239,6 +303,12 @@ contract RevenueDistributor is
         roleManager = newRoleManager;
     }
 
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
+    }
+
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
         require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
         emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
@@ -257,6 +327,80 @@ contract RevenueDistributor is
     function setEmergencyGuardian(address newGuardian) external onlyOwner {
         emit EmergencyGuardianUpdated(emergencyGuardian, newGuardian);
         emergencyGuardian = newGuardian;
+    }
+
+    function schedulePeriodObligation(
+        string calldata periodLabel,
+        uint256 dueAt,
+        uint256 minimumDepositAmount,
+        bool transferComplianceRequired,
+        bool venueComplianceRequired
+    ) external {
+        _onlyDistributionAuthority();
+        _requireCanonicalPeriodLabel(periodLabel);
+        require(dueAt > 0, "dueAt=0");
+        require(dueAt > block.timestamp, "dueAt stale");
+
+        bytes32 periodKey = _distributionPeriodKey(periodLabel);
+        PeriodObligation storage obligation = _periodObligations[periodKey];
+        require(obligation.dueAt == 0, "obligation exists");
+
+        obligation.dueAt = dueAt;
+        obligation.minimumDepositAmount = minimumDepositAmount;
+        obligation.transferComplianceRequired = transferComplianceRequired;
+        obligation.venueComplianceRequired = venueComplianceRequired;
+        obligation.periodLabel = periodLabel;
+        _periodObligationKeys.push(periodKey);
+
+        emit PeriodObligationScheduled(
+            periodKey,
+            periodLabel,
+            dueAt,
+            minimumDepositAmount,
+            transferComplianceRequired,
+            venueComplianceRequired
+        );
+    }
+
+    function filePeriodReport(
+        string calldata periodLabel,
+        string calldata reportUri_,
+        bytes32 reportHash,
+        ReportHashAlgorithm reportHashAlgorithm,
+        bool transferComplianceAttested,
+        bool venueComplianceAttested
+    ) external onlyOwnerOrRevenueOperator whenNotPaused {
+        require(!protocolClosed, "protocol closed");
+        _requireDistributionMetadata(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
+
+        bytes32 periodKey = _distributionPeriodKey(periodLabel);
+        PeriodObligation storage obligation = _periodObligations[periodKey];
+        require(obligation.dueAt != 0, "obligation missing");
+        require(!obligation.reportFiled, "report filed");
+        if (obligation.transferComplianceRequired) {
+            require(transferComplianceAttested, "transfer compliance missing");
+        }
+        if (obligation.venueComplianceRequired) {
+            require(venueComplianceAttested, "venue compliance missing");
+        }
+
+        obligation.reportFiled = true;
+        obligation.transferComplianceAttested = transferComplianceAttested;
+        obligation.venueComplianceAttested = venueComplianceAttested;
+        obligation.reportedAt = block.timestamp;
+        obligation.reportURI = reportUri_;
+        obligation.reportHash = reportHash;
+        obligation.reportHashAlgorithm = reportHashAlgorithm;
+
+        emit PeriodReportFiled(
+            periodKey,
+            periodLabel,
+            reportUri_,
+            reportHash,
+            reportHashAlgorithm,
+            transferComplianceAttested,
+            venueComplianceAttested
+        );
     }
 
     function setRevenueOperator(address newOperator) external {
@@ -400,6 +544,61 @@ contract RevenueDistributor is
         return totalRevenueDeposited - totalRevenueClaimed;
     }
 
+    function accumulativeLiquidationRevenueOf(address account) public view returns (uint256) {
+        if (_isExcludedHolder(account)) {
+            return 0;
+        }
+
+        uint256 balance = TOKEN.balanceOf(account);
+        if (balance == 0) {
+            return 0;
+        }
+
+        int256 corrected = _magnifiedLiquidationForBalance(balance).toInt256() + magnifiedLiquidationCorrections[account];
+        if (corrected <= 0) {
+            return 0;
+        }
+
+        return (corrected / MAGNITUDE_INT).toUint256();
+    }
+
+    function withdrawableLiquidationRevenueOf(address account) public view returns (uint256) {
+        uint256 accumulative = accumulativeLiquidationRevenueOf(account);
+        uint256 alreadyWithdrawn = withdrawnLiquidationRevenue[account];
+
+        if (accumulative <= alreadyWithdrawn) {
+            return 0;
+        }
+
+        return accumulative - alreadyWithdrawn;
+    }
+
+    function unclaimedLiquidationBalance() public view returns (uint256) {
+        return totalLiquidationDeposited - totalLiquidationClaimed;
+    }
+
+    function periodObligationCount() external view returns (uint256) {
+        return _periodObligationKeys.length;
+    }
+
+    function reportingDefaultCount() public view returns (uint256 defaults) {
+        for (uint256 i = 0; i < _periodObligationKeys.length; ++i) {
+            if (_periodInDefault(_periodObligationKeys[i])) {
+                defaults += 1;
+            }
+        }
+    }
+
+    function periodObligationState(string calldata periodLabel)
+        external
+        view
+        returns (PeriodObligation memory obligation, bool inDefault)
+    {
+        bytes32 periodKey = _distributionPeriodKey(periodLabel);
+        obligation = _periodObligations[periodKey];
+        inDefault = obligation.dueAt != 0 && _periodInDefault(periodKey);
+    }
+
     function settlementTokenBalance() public view returns (uint256) {
         return SETTLEMENT_TOKEN.balanceOf(address(this));
     }
@@ -415,6 +614,8 @@ contract RevenueDistributor is
         string calldata reportUri_,
         bytes32 reportHash
     ) external onlyOwnerOrRevenueOperator whenNotPaused nonReentrant {
+        require(!liquidationActive, "liquidation active");
+        require(!protocolClosed, "protocol closed");
         require(!depositsFrozenForMigration, "deposits frozen");
         _depositRevenue(
             amount, periodLabel, distributionMemo, reportUri_, reportHash, _defaultReportHashAlgorithm(reportHash)
@@ -429,6 +630,8 @@ contract RevenueDistributor is
         bytes32 reportHash,
         ReportHashAlgorithm reportHashAlgorithm
     ) public onlyOwnerOrRevenueOperator whenNotPaused nonReentrant {
+        require(!liquidationActive, "liquidation active");
+        require(!protocolClosed, "protocol closed");
         require(!depositsFrozenForMigration, "deposits frozen");
         _depositRevenue(amount, periodLabel, distributionMemo, reportUri_, reportHash, reportHashAlgorithm);
     }
@@ -445,6 +648,7 @@ contract RevenueDistributor is
         _lockTokenBindingIfNeeded();
         require(amount > 0, "amount=0");
         _requireDistributionMetadata(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
+        _enforcePeriodObligationReport(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
 
         uint256 eligibleSupply = claimableSupply();
         require(eligibleSupply > 0, "eligible supply=0");
@@ -457,6 +661,7 @@ contract RevenueDistributor is
 
         totalGrossRevenueReported += amount;
         _allocateHolderRevenue(amount, eligibleSupply);
+        _recordObligationDeposit(periodLabel, amount);
         _recordDistribution(
             amount, amount, 0, eligibleSupply, periodLabel, distributionMemo, reportUri_, reportHash, reportHashAlgorithm
         );
@@ -480,6 +685,8 @@ contract RevenueDistributor is
         string calldata reportUri_,
         bytes32 reportHash
     ) external onlyOwnerOrRevenueOperator whenNotPaused nonReentrant returns (uint256 holderAmount, uint256 residualAmount) {
+        require(!liquidationActive, "liquidation active");
+        require(!protocolClosed, "protocol closed");
         require(!depositsFrozenForMigration, "deposits frozen");
         return _depositGrossRevenue(
             grossAmount,
@@ -505,6 +712,8 @@ contract RevenueDistributor is
         nonReentrant
         returns (uint256 holderAmount, uint256 residualAmount)
     {
+        require(!liquidationActive, "liquidation active");
+        require(!protocolClosed, "protocol closed");
         require(!depositsFrozenForMigration, "deposits frozen");
         return _depositGrossRevenue(
             grossAmount,
@@ -530,6 +739,7 @@ contract RevenueDistributor is
         _lockTokenBindingIfNeeded();
         require(grossAmount > 0, "amount=0");
         _requireDistributionMetadata(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
+        _enforcePeriodObligationReport(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
 
         context.eligibleSupply = claimableSupply();
         require(context.eligibleSupply > 0, "eligible supply=0");
@@ -552,6 +762,7 @@ contract RevenueDistributor is
         totalGrossRevenueReported += grossAmount;
         totalResidualRevenueAllocated += context.residualAmount;
         _allocateHolderRevenue(context.holderAmount, context.eligibleSupply);
+        _recordObligationDeposit(periodLabel, grossAmount);
         _finalizeGrossDistribution(
             grossAmount,
             context.holderAmount,
@@ -569,14 +780,108 @@ contract RevenueDistributor is
     }
 
     function claimRevenue() external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(!protocolClosed, "protocol closed");
         require(!claimsFrozenForMigration, "claims frozen");
         claimedAmount = _claimRevenueFor(msg.sender, msg.sender);
     }
 
     function claimRevenueFor(address account) external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(!protocolClosed, "protocol closed");
         require(!claimsFrozenForMigration, "claims frozen");
         require(account != address(0), "account=0");
         claimedAmount = _claimRevenueFor(msg.sender, account);
+    }
+
+    function activateLiquidation() external {
+        require(msg.sender == owner || msg.sender == lifecycleController, "owner/controller only");
+        require(!protocolClosed, "protocol closed");
+        require(!liquidationActive, "liquidation active");
+        liquidationActive = true;
+        liquidationActivatedAt = block.timestamp;
+        emit LiquidationActivated(msg.sender, block.timestamp);
+    }
+
+    function depositLiquidationProceeds(
+        uint256 grossAmount,
+        string calldata periodLabel,
+        string calldata distributionMemo,
+        string calldata reportUri_,
+        bytes32 reportHash
+    ) external onlyOwnerOrRevenueOperator whenNotPaused nonReentrant returns (uint256 holderAmount, uint256 residualAmount) {
+        require(liquidationActive, "liquidation inactive");
+        require(!protocolClosed, "protocol closed");
+        distributionMemo;
+        ReportHashAlgorithm reportHashAlgorithm = _defaultReportHashAlgorithm(reportHash);
+        _requireDistributionMetadata(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
+        _enforcePeriodObligationReport(periodLabel, reportUri_, reportHash, reportHashAlgorithm);
+
+        uint256 eligibleSupply = claimableSupply();
+        require(eligibleSupply > 0, "eligible supply=0");
+        require(grossAmount > 0, "amount=0");
+
+        _registerDistributionPeriod(periodLabel);
+        {
+            uint256 balanceBefore = settlementTokenBalance();
+            SETTLEMENT_TOKEN.safeTransferFrom(msg.sender, address(this), grossAmount);
+            uint256 balanceAfter = settlementTokenBalance();
+            require(balanceAfter - balanceBefore == grossAmount, "unsupported settlement token");
+        }
+
+        holderAmount = (grossAmount * holderRevenueShareBps) / BPS_SCALE;
+        require(holderAmount > 0, "holder share=0");
+        residualAmount = grossAmount - holderAmount;
+        {
+            uint256 requestedHolderAmount = holderAmount;
+            uint256 roundingDust;
+            (holderAmount, roundingDust) = _allocateLiquidationRevenue(requestedHolderAmount, eligibleSupply);
+            require(holderAmount > 0, "holder share too small");
+            residualAmount += roundingDust;
+        }
+
+        {
+            uint256 residualAmount_ = residualAmount;
+            if (residualAmount_ > 0) {
+                SETTLEMENT_TOKEN.safeTransfer(residualRevenueRecipient, residualAmount_);
+                totalLiquidationResidualAllocated += residualAmount_;
+            }
+        }
+
+        totalLiquidationGrossReported += grossAmount;
+        _recordObligationDeposit(periodLabel, grossAmount);
+
+        emit LiquidationProceedsDeposited(
+            grossAmount,
+            holderAmount,
+            residualAmount,
+            periodLabel,
+            reportUri_,
+            reportHash,
+            reportHashAlgorithm
+        );
+    }
+
+    function claimLiquidationRevenue() external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(liquidationActive, "liquidation inactive");
+        require(!protocolClosed, "protocol closed");
+        claimedAmount = _claimLiquidationRevenueFor(msg.sender, msg.sender);
+    }
+
+    function claimLiquidationRevenueFor(address account) external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
+        require(liquidationActive, "liquidation inactive");
+        require(!protocolClosed, "protocol closed");
+        require(account != address(0), "account=0");
+        claimedAmount = _claimLiquidationRevenueFor(msg.sender, account);
+    }
+
+    function closeProtocol() external {
+        require(msg.sender == owner || msg.sender == lifecycleController, "owner/controller only");
+        require(liquidationActive, "liquidation inactive");
+        require(!protocolClosed, "protocol closed");
+        require(unclaimedRevenueBalance() == 0, "revenue outstanding");
+        require(unclaimedLiquidationBalance() == 0, "liquidation outstanding");
+        protocolClosed = true;
+        protocolClosedAt = block.timestamp;
+        emit ProtocolClosed(msg.sender, block.timestamp);
     }
 
     function distributionCount() external view returns (uint256) {
@@ -702,10 +1007,12 @@ contract RevenueDistributor is
         _updateExcludedVenueInventory(from, to, amount);
 
         int256 correction = (magnifiedRevenuePerShare * amount).toInt256();
+        int256 liquidationCorrection = (magnifiedLiquidationPerShare * amount).toInt256();
 
         if (from == address(0)) {
             if (!_isExcludedHolder(to)) {
                 magnifiedRevenueCorrections[to] -= correction;
+                magnifiedLiquidationCorrections[to] -= liquidationCorrection;
             }
             return;
         }
@@ -713,16 +1020,19 @@ contract RevenueDistributor is
         if (to == address(0)) {
             if (!_isExcludedHolder(from)) {
                 magnifiedRevenueCorrections[from] += correction;
+                magnifiedLiquidationCorrections[from] += liquidationCorrection;
             }
             return;
         }
 
         if (!_isExcludedHolder(from)) {
             magnifiedRevenueCorrections[from] += correction;
+            magnifiedLiquidationCorrections[from] += liquidationCorrection;
         }
 
         if (!_isExcludedHolder(to)) {
             magnifiedRevenueCorrections[to] -= correction;
+            magnifiedLiquidationCorrections[to] -= liquidationCorrection;
         }
     }
 
@@ -738,6 +1048,18 @@ contract RevenueDistributor is
         emit RevenueClaimed(caller, account, claimedAmount);
     }
 
+    function _claimLiquidationRevenueFor(address caller, address account) internal returns (uint256 claimedAmount) {
+        claimedAmount = withdrawableLiquidationRevenueOf(account);
+        require(claimedAmount > 0, "nothing claimable");
+        require(settlementTokenBalance() >= claimedAmount, "claims liquidity");
+
+        withdrawnLiquidationRevenue[account] += claimedAmount;
+        totalLiquidationClaimed += claimedAmount;
+        SETTLEMENT_TOKEN.safeTransfer(account, claimedAmount);
+
+        emit LiquidationClaimed(caller, account, claimedAmount);
+    }
+
     function _allocateHolderRevenue(uint256 amount, uint256 eligibleSupply) internal {
         require(amount <= type(uint256).max / MAGNITUDE, "amount too large");
         uint256 increment = (amount * MAGNITUDE) / eligibleSupply;
@@ -745,6 +1067,20 @@ contract RevenueDistributor is
         require(updatedMagnifiedRevenuePerShare <= _maxSafeMagnifiedRevenuePerShare(), "magnified overflow");
         magnifiedRevenuePerShare = updatedMagnifiedRevenuePerShare;
         totalRevenueDeposited += amount;
+    }
+
+    function _allocateLiquidationRevenue(uint256 amount, uint256 eligibleSupply)
+        internal
+        returns (uint256 allocatedAmount, uint256 roundingDust)
+    {
+        require(amount <= type(uint256).max / MAGNITUDE, "amount too large");
+        uint256 increment = (amount * MAGNITUDE) / eligibleSupply;
+        uint256 updatedMagnifiedRevenuePerShare = magnifiedLiquidationPerShare + increment;
+        require(updatedMagnifiedRevenuePerShare <= _maxSafeMagnifiedRevenuePerShare(), "magnified overflow");
+        magnifiedLiquidationPerShare = updatedMagnifiedRevenuePerShare;
+        allocatedAmount = (increment * eligibleSupply) / MAGNITUDE;
+        roundingDust = amount - allocatedAmount;
+        totalLiquidationDeposited += allocatedAmount;
     }
 
     function _recordDistribution(
@@ -852,6 +1188,42 @@ contract RevenueDistributor is
         );
     }
 
+    function _recordObligationDeposit(string calldata periodLabel, uint256 depositedAmount) internal {
+        bytes32 periodKey = _distributionPeriodKey(periodLabel);
+        PeriodObligation storage obligation = _periodObligations[periodKey];
+        if (obligation.dueAt == 0) {
+            return;
+        }
+
+        obligation.depositedAmount += depositedAmount;
+        obligation.depositSatisfied = obligation.depositedAmount >= obligation.minimumDepositAmount;
+
+        emit PeriodDepositProgress(
+            periodKey,
+            periodLabel,
+            obligation.depositedAmount,
+            obligation.minimumDepositAmount,
+            obligation.depositSatisfied
+        );
+    }
+
+    function _enforcePeriodObligationReport(
+        string calldata periodLabel,
+        string calldata reportUri_,
+        bytes32 reportHash,
+        ReportHashAlgorithm reportHashAlgorithm
+    ) internal view {
+        PeriodObligation storage obligation = _periodObligations[_distributionPeriodKey(periodLabel)];
+        if (obligation.dueAt == 0) {
+            return;
+        }
+
+        require(obligation.reportFiled, "report not filed");
+        require(keccak256(bytes(obligation.reportURI)) == keccak256(bytes(reportUri_)), "report uri mismatch");
+        require(obligation.reportHash == reportHash, "report hash mismatch");
+        require(obligation.reportHashAlgorithm == reportHashAlgorithm, "hash algo mismatch");
+    }
+
     function _registerDistributionPeriod(string calldata periodLabel) internal {
         bytes32 periodKey = _distributionPeriodKey(periodLabel);
         require(!_processedDistributionPeriods[periodKey], "period already processed");
@@ -889,10 +1261,24 @@ contract RevenueDistributor is
         }
     }
 
+    function _periodInDefault(bytes32 periodKey) internal view returns (bool) {
+        PeriodObligation storage obligation = _periodObligations[periodKey];
+        return obligation.dueAt != 0 && block.timestamp > obligation.dueAt
+            && (!obligation.reportFiled || !obligation.depositSatisfied);
+    }
+
     function _onlyOwnerOrRevenueOperator() internal view {
         require(
             msg.sender == owner || msg.sender == revenueOperator || _hasRole(SystemRoles.REVENUE_OPERATOR_ROLE, msg.sender),
             "owner/operator only"
+        );
+    }
+
+    function _onlyDistributionAuthority() internal view {
+        require(
+            msg.sender == owner || msg.sender == distributionAdmin
+                || _hasRole(SystemRoles.DISTRIBUTION_ADMIN_ROLE, msg.sender),
+            "owner/distribution admin only"
         );
     }
 
@@ -910,6 +1296,10 @@ contract RevenueDistributor is
 
     function _magnifiedRevenueForBalance(uint256 balance) internal view returns (uint256) {
         return magnifiedRevenuePerShare * balance;
+    }
+
+    function _magnifiedLiquidationForBalance(uint256 balance) internal view returns (uint256) {
+        return magnifiedLiquidationPerShare * balance;
     }
 
     function _maxSafeMagnifiedRevenuePerShare() internal view returns (uint256) {

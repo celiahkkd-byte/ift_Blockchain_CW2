@@ -11,6 +11,7 @@ contract MarketRiskControls is Owned {
     address public riskAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     bool public tradingHalted;
     uint256 public maxProtocolFeeBps;
     string public marketPolicyURI;
@@ -21,6 +22,7 @@ contract MarketRiskControls is Owned {
     event RiskAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event TradingHaltUpdated(bool halted);
     event SettlementAssetPolicyUpdated(address indexed settlementAsset, bool allowed);
     event InvalidOrderClassUpdated(bytes32 indexed orderClass, bool invalidated);
@@ -53,6 +55,12 @@ contract MarketRiskControls is Owned {
         roleManager = newRoleManager;
     }
 
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
+    }
+
     function setTradingHalted(bool halted) external {
         if (halted) {
             require(
@@ -63,7 +71,8 @@ contract MarketRiskControls is Owned {
             );
         } else {
             require(
-                msg.sender == owner || msg.sender == riskAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
+                msg.sender == owner || msg.sender == riskAdmin || msg.sender == lifecycleController
+                    || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
                 "owner/admin only"
             );
         }

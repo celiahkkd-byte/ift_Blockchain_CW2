@@ -1,7 +1,8 @@
 # Steam Revenue Token (SVT)
 
 > Tokenised industrial steam-network revenue-right system — fixed-supply ERC-20
-> with governed issuance, distribution, redemption, and secondary-market layers.
+> with governed issuance, distribution, redemption, secondary-market layers,
+> and a V2 obligation/distress lifecycle.
 
 <p align="center">
   <img src="assets/svt-system-cover.svg" alt="SVT System Overview" width="800"/>
@@ -32,6 +33,12 @@ finished institutional-grade market infrastructure. The repo hardens governance,
 recovery, emergency, and accounting paths, but a real launch would still require
 a multisig owner, a formal migration playbook, and an approved settlement-token
 policy.
+
+The current repository state implements `SVT Protocol V2`: a redeploy-required
+version that adds formal issuer/operator reporting obligations and a
+threshold-based `Normal -> Distress -> Liquidation -> Closed` lifecycle. The
+design note is at
+[docs/protocol-v2-distress-design.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/protocol-v2-distress-design.md).
 
 ---
 
@@ -148,12 +155,16 @@ revenue-right instrument rather than an NFT-style register of distinct assets.
 - Fixed supply at deployment, with no post-launch mint path.
 - Explicit treasury inventory release for staged financing without changing
   `totalSupply`.
+- Formal period obligations in `RevenueDistributor`, including due dates,
+  report binding, compliance attestations, and default detection.
 - Optional allowlist enforcement for both `SVT` transfers and primary-market
   purchases through the central `RoleManager`.
 - Revenue distributions handled by a separate `RevenueDistributor`, not by the
   token contract itself.
 - Buyback reserves held in a separate `BuybackVault`, not mixed with claim
   liquidity.
+- Threshold-based lifecycle control for reserve coverage, reporting default,
+  revenue shortfall, cure failure, and liquidation closure.
 - High-risk owner actions routed through `CoreTimelock`.
 - Period uniqueness, report URI / hash anchoring, and distribution snapshots in
   the revenue layer.
@@ -163,6 +174,10 @@ revenue-right instrument rather than an NFT-style register of distinct assets.
 - `MigrationCoordinator` manages deprecation, successor, and freeze signalling.
 - `SystemEmergencyController` coordinates venue, sale, distribution, buyback,
   and full-stop incident postures.
+- Distress can close issuance and venue activity while preserving reporting,
+  corrective deposits, and holder claims.
+- Liquidation uses a dedicated liquidation-proceeds deposit and holder claim
+  path rather than a borrower-collateral liquidation model.
 
 ## Inventory States
 

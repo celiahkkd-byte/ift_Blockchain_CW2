@@ -204,6 +204,12 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         runtimeExpectations.investorEligibilityEnforced = false;
         runtimeExpectations.maxProtocolFeeBps = 1_000;
         runtimeExpectations.feeRecipient = TREASURY;
+        runtimeExpectations.requiredClaimReserveFloor = 250_000_000;
+        runtimeExpectations.requiredBuybackReserveFloor = 100_000_000;
+        runtimeExpectations.minimumClaimReserveCoverageBps = 10_000;
+        runtimeExpectations.minimumBuybackReserveCoverageBps = 10_000;
+        runtimeExpectations.maxReportingDefaults = 1;
+        runtimeExpectations.distressCurePeriod = 7 days;
 
         GovernancePostureValidator.validate(addresses, governanceExpectations);
         BootstrapConsistencyValidator.validate(addresses, bootstrapConfig, runtimeExpectations);
@@ -260,6 +266,12 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         config.matchingEnginePolicyUri = MARKET_POLICY_URI;
         config.makerFeeBps = 100;
         config.takerFeeBps = 50;
+        config.requiredClaimReserveFloor = 250_000_000;
+        config.requiredBuybackReserveFloor = 100_000_000;
+        config.minimumClaimReserveCoverageBps = 10_000;
+        config.minimumBuybackReserveCoverageBps = 10_000;
+        config.maxReportingDefaults = 1;
+        config.distressCurePeriod = 7 days;
         config.roles.venueRegistryAdmin = VENUE_REGISTRY_ADMIN;
         config.roles.emergencyOperator = EMERGENCY_OPERATOR;
         config.roles.metadataAdmin = METADATA_ADMIN;

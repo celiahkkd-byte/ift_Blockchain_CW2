@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {IMatchingEngineMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {MarketRiskControls} from "./MarketRiskControls.sol";
@@ -33,6 +34,7 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
     address public marketAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     address public feeRecipient;
     bool public marketClosed;
@@ -45,6 +47,7 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
     event MarketAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationMarketCloseLockUpdated(bool locked);
     event FeeRecipientUpdated(address indexed previousRecipient, address indexed newRecipient);
@@ -96,6 +99,12 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         roleManager = newRoleManager;
     }
 
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
+    }
+
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
         require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
         emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
@@ -130,7 +139,8 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
             );
         } else {
             require(
-                msg.sender == owner || msg.sender == marketAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
+                msg.sender == owner || msg.sender == marketAdmin || msg.sender == lifecycleController
+                    || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
                 "owner/admin only"
             );
             require(!migrationMarketCloseLocked, "migration close locked");
@@ -260,6 +270,7 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         uint256 takerLimitPrice,
         address taker
     ) internal view {
+        require(_protocolState() == 0, "protocol restricted");
         require(!marketClosed, "market closed");
         require(!RISK_CONTROLS.tradingHalted(), "trading halted");
         require(tokenAmount > 0, "tokenAmount=0");
@@ -311,5 +322,13 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         context.buyerFeeAmount = makerFeeAmount;
         context.makerFeeAmountForEvent = makerFeeAmount;
         context.takerFeeAmountForEvent = takerFeeAmount;
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 }

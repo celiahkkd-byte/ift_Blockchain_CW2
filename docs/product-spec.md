@@ -129,7 +129,12 @@ new minting. The key distinction is:
 
 ## 5. Rights, Obligations, and Incentives
 
-The tokenomics should be read as the holder's rule set:
+The tokenomics should no longer be read only as the holder's rule set. Protocol
+V2 makes the issuer/operator-side obligation structure explicit as well.
+
+### Holder-side position
+
+The holder-side economics remain:
 
 - if an investor buys `SVT`, the investor receives a pro-rata claim on whatever
   settlement-token revenue is deposited for circulating holders,
@@ -141,6 +146,22 @@ The tokenomics should be read as the holder's rule set:
   pre-transfer holder,
 - if the investor wants liquidity, the investor can transfer the token or seek a
   counterparty, and may optionally use the funded buyback path if active.
+
+### Issuer/operator-side obligations
+
+Protocol V2 now expresses structured issuer/operator duties on-chain:
+
+- each formal revenue period can be scheduled with a due date and a minimum
+  deposit expectation,
+- a formal period report binds `periodLabel`, `reportURI`, `reportHash`, and
+  report-hash algorithm,
+- transfer-compliance and venue-compliance attestations can be required for a
+  period,
+- missing reporting or missing deposit progress can be detected on-chain,
+- reserve-support and payout-coverage thresholds are monitored through the
+  lifecycle controller,
+- failure to cure distress within the configured window can escalate the system
+  into liquidation.
 
 The design does not itself grant:
 
@@ -199,11 +220,15 @@ Responsibilities:
 - two-step token binding during the pre-live stage,
 - `depositRevenue(...)`,
 - `depositGrossRevenue(...)`,
+- `schedulePeriodObligation(...)`,
+- `filePeriodReport(...)`,
 - holder-share and residual-share accounting,
 - period uniqueness,
 - canonical period identifiers,
 - report URI / hash anchoring,
 - explicit report-hash algorithm tagging,
+- reporting-default detection,
+- liquidation-proceeds deposit and holder liquidation claims,
 - bounded magnified per-share accounting so transfer corrections and claims stay
   within signed-accounting limits,
 - distribution snapshots,
@@ -354,6 +379,10 @@ Responsibilities:
 
 - coordinate named emergency postures across the token, primary sale,
   distributor, buyback, and secondary-trading layers,
+- evaluate reserve-coverage weakness, revenue shortfall, reporting default, and
+  cure failure through a protocol lifecycle state machine,
+- transition the system through `Normal`, `Distress`, `Liquidation`, and
+  `Closed`,
 - let an emergency authority trigger a coherent response to venue, settlement,
   revenue-accounting, or full-stop incidents,
 - keep emergency orchestration separate from the custody of token inventory,
@@ -640,12 +669,16 @@ The product should be explained as a full lifecycle:
 11. Investors approve the sale contract and purchase `SVT`.
 12. Existing holders may create listings in `SecondaryTradingVenue`, and later
     buyers may acquire those positions with the settlement token.
-13. The issuer or revenue operator deposits each accounting period through the
-   distributor.
-14. The first successful formal revenue deposit auto-locks the binding if it
+13. The issuer or revenue operator schedules and reports each formal accounting
+    period through the distributor where obligation tracking is desired.
+14. The issuer or revenue operator deposits each accounting period through the
+    distributor.
+15. The first successful formal revenue deposit auto-locks the binding if it
     was not manually locked earlier.
-15. Holders claim settlement-token revenue through the distributor.
-16. If the issuer activates a funded buyback path, holders may redeem through
+16. Holders claim settlement-token revenue through the distributor.
+17. If thresholds are breached, the emergency controller can enter Distress and
+    later Liquidation if cure fails.
+18. If the issuer activates a funded buyback path, holders may redeem through
     `BuybackVault`.
 
 ## 15. Report Framing Note

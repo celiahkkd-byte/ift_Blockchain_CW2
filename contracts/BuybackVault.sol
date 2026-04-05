@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {SteamRevenueToken} from "./SteamRevenueToken.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {IBuybackVaultMigrationControl} from "./interfaces/IMigrationControl.sol";
@@ -41,6 +42,7 @@ contract BuybackVault is
     address public reserveManager;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     bool public fundingFrozenForMigration;
     bool public redemptionFrozenForMigration;
@@ -58,6 +60,7 @@ contract BuybackVault is
     event ReserveManagerUpdated(address indexed previousManager, address indexed newManager);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationFreezeUpdated(bool fundingFrozen, bool redemptionFrozen);
     event BuybackPriceUpdated(uint256 previousPricePerToken, uint256 newPricePerToken);
@@ -105,6 +108,12 @@ contract BuybackVault is
         require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
         emit RoleManagerUpdated(roleManager, newRoleManager);
         roleManager = newRoleManager;
+    }
+
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
     }
 
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
@@ -229,6 +238,7 @@ contract BuybackVault is
     }
 
     function fundBuybackReserve(uint256 amount) external nonReentrant {
+        require(_protocolState() < 2, "protocol restricted");
         require(
             msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
             "owner/reserve manager only"
@@ -245,6 +255,7 @@ contract BuybackVault is
     }
 
     function withdrawBuybackReserve(address recipient, uint256 amount) external nonReentrant {
+        require(_protocolState() == 0, "protocol restricted");
         require(
             msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
             "owner/reserve manager only"
@@ -275,6 +286,7 @@ contract BuybackVault is
     }
 
     function executeBuybackReserveWithdrawal() external nonReentrant {
+        require(_protocolState() == 0, "protocol restricted");
         require(
             msg.sender == owner || msg.sender == reserveManager || _hasRole(SystemRoles.RESERVE_MANAGER_ROLE, msg.sender),
             "owner/reserve manager only"
@@ -307,6 +319,7 @@ contract BuybackVault is
     }
 
     function redeemToBuyback(uint256 tokenAmount) external nonReentrant returns (uint256 payoutAmount) {
+        require(_protocolState() == 0, "protocol restricted");
         require(!paused, "vault paused");
         require(!redemptionFrozenForMigration, "redemption frozen");
         require(buybackActive, "buyback inactive");
@@ -373,5 +386,13 @@ contract BuybackVault is
 
     function _hasRole(bytes32 role, address account) internal view returns (bool) {
         return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 }

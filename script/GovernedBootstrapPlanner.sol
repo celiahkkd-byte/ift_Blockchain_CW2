@@ -65,6 +65,12 @@ library GovernedBootstrapPlanner {
         string matchingEnginePolicyUri;
         uint256 makerFeeBps;
         uint256 takerFeeBps;
+        uint256 requiredClaimReserveFloor;
+        uint256 requiredBuybackReserveFloor;
+        uint256 minimumClaimReserveCoverageBps;
+        uint256 minimumBuybackReserveCoverageBps;
+        uint256 maxReportingDefaults;
+        uint256 distressCurePeriod;
         RoleAssignments roles;
     }
 
@@ -89,6 +95,7 @@ library GovernedBootstrapPlanner {
         index = _pushVenueBootstrap(targets, values, data, index, addresses, config);
         index = _pushModuleRegistrations(targets, values, data, index, addresses);
         index = _pushEmergencyGuardianWiring(targets, values, data, index, addresses);
+        index = _pushLifecycleAndThresholdWiring(targets, values, data, index, addresses, config);
         index = _pushEmergencyControllerRoleGrants(targets, values, data, index, addresses);
 
         if (config.roles.grantSystemAllowlistBypass) {
@@ -481,6 +488,98 @@ library GovernedBootstrapPlanner {
         );
     }
 
+    function _pushLifecycleAndThresholdWiring(
+        address[] memory targets,
+        uint256[] memory values,
+        bytes[] memory data,
+        uint256 index,
+        SystemAddresses memory addresses,
+        BootstrapConfig memory config
+    ) private pure returns (uint256) {
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.token,
+            abi.encodeWithSelector(SteamRevenueToken.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.pool,
+            abi.encodeWithSelector(PrimaryIssuancePool.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.distributor,
+            abi.encodeWithSelector(RevenueDistributor.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.vault,
+            abi.encodeWithSelector(BuybackVault.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.secondaryVenue,
+            abi.encodeWithSelector(SecondaryTradingVenue.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.marketRiskControls,
+            abi.encodeWithSelector(MarketRiskControls.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.matchingEngine,
+            abi.encodeWithSelector(MatchingEngine.setLifecycleController.selector, addresses.emergencyController)
+        );
+        index = _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.emergencyController,
+            abi.encodeWithSelector(
+                SystemEmergencyController.setReserveObligations.selector,
+                config.requiredClaimReserveFloor,
+                config.requiredBuybackReserveFloor
+            )
+        );
+        return _push(
+            targets,
+            values,
+            data,
+            index,
+            addresses.emergencyController,
+            abi.encodeWithSelector(
+                SystemEmergencyController.setDistressThresholds.selector,
+                config.minimumClaimReserveCoverageBps,
+                config.minimumBuybackReserveCoverageBps,
+                config.maxReportingDefaults,
+                config.distressCurePeriod
+            )
+        );
+    }
+
     function _pushEmergencyGuardianWiring(
         address[] memory targets,
         uint256[] memory values,
@@ -547,7 +646,7 @@ library GovernedBootstrapPlanner {
     }
 
     function _countOperations(RoleAssignments memory roles) private pure returns (uint256 count) {
-        count = 41;
+        count = 50;
 
         if (roles.grantSystemAllowlistBypass) {
             count += 7;

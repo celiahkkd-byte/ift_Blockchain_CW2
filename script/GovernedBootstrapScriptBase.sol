@@ -59,6 +59,12 @@ abstract contract GovernedBootstrapScriptBase {
         config.matchingEnginePolicyUri = VM.envString("MARKET_POLICY_URI");
         config.makerFeeBps = VM.envUint("MATCHING_ENGINE_MAKER_FEE_BPS");
         config.takerFeeBps = VM.envUint("MATCHING_ENGINE_TAKER_FEE_BPS");
+        config.requiredClaimReserveFloor = VM.envUint("REQUIRED_CLAIM_RESERVE_FLOOR");
+        config.requiredBuybackReserveFloor = VM.envUint("REQUIRED_BUYBACK_RESERVE_FLOOR");
+        config.minimumClaimReserveCoverageBps = VM.envUint("MIN_CLAIM_RESERVE_COVERAGE_BPS");
+        config.minimumBuybackReserveCoverageBps = VM.envUint("MIN_BUYBACK_RESERVE_COVERAGE_BPS");
+        config.maxReportingDefaults = VM.envUint("MAX_REPORTING_DEFAULTS");
+        config.distressCurePeriod = VM.envUint("DISTRESS_CURE_PERIOD");
 
         config.roles.venueRegistryAdmin = VM.envOr("VENUE_REGISTRY_ADMIN", address(0));
         config.roles.emergencyOperator = VM.envOr("EMERGENCY_OPERATOR", address(0));
@@ -79,6 +85,9 @@ abstract contract GovernedBootstrapScriptBase {
         require(bytes(config.matchingEnginePolicyUri).length != 0, "matching engine policy uri empty");
         require(config.makerFeeBps <= 10_000, "maker fee too high");
         require(config.takerFeeBps <= 10_000, "taker fee too high");
+        require(config.minimumClaimReserveCoverageBps <= 10_000, "claim coverage too high");
+        require(config.minimumBuybackReserveCoverageBps <= 10_000, "buyback coverage too high");
+        require(config.distressCurePeriod > 0, "cure period=0");
     }
 
     function _bootstrapSalt() internal returns (bytes32) {

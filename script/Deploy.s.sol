@@ -42,6 +42,12 @@ contract Deploy {
         address matchingEngineFeeRecipient;
         uint256 matchingEngineMakerFeeBps;
         uint256 matchingEngineTakerFeeBps;
+        uint256 requiredClaimReserveFloor;
+        uint256 requiredBuybackReserveFloor;
+        uint256 minimumClaimReserveCoverageBps;
+        uint256 minimumBuybackReserveCoverageBps;
+        uint256 maxReportingDefaults;
+        uint256 distressCurePeriod;
     }
 
     struct DeploymentAddresses {
@@ -138,6 +144,12 @@ contract Deploy {
         deploymentConfig.matchingEngineFeeRecipient = VM.envAddress("MATCHING_ENGINE_FEE_RECIPIENT");
         deploymentConfig.matchingEngineMakerFeeBps = VM.envUint("MATCHING_ENGINE_MAKER_FEE_BPS");
         deploymentConfig.matchingEngineTakerFeeBps = VM.envUint("MATCHING_ENGINE_TAKER_FEE_BPS");
+        deploymentConfig.requiredClaimReserveFloor = VM.envUint("REQUIRED_CLAIM_RESERVE_FLOOR");
+        deploymentConfig.requiredBuybackReserveFloor = VM.envUint("REQUIRED_BUYBACK_RESERVE_FLOOR");
+        deploymentConfig.minimumClaimReserveCoverageBps = VM.envUint("MIN_CLAIM_RESERVE_COVERAGE_BPS");
+        deploymentConfig.minimumBuybackReserveCoverageBps = VM.envUint("MIN_BUYBACK_RESERVE_COVERAGE_BPS");
+        deploymentConfig.maxReportingDefaults = VM.envUint("MAX_REPORTING_DEFAULTS");
+        deploymentConfig.distressCurePeriod = VM.envUint("DISTRESS_CURE_PERIOD");
 
         require(deploymentConfig.settlementTokenAddress != address(0), "settlement token=0");
         require(deploymentConfig.treasuryAddress != address(0), "treasury=0");
@@ -154,6 +166,9 @@ contract Deploy {
         require(bytes(deploymentConfig.policyUri).length != 0, "policy uri empty");
         require(bytes(deploymentConfig.transferVenuePolicyUri).length != 0, "transfer venue policy uri empty");
         require(bytes(deploymentConfig.marketPolicyUri).length != 0, "market policy uri empty");
+        require(deploymentConfig.minimumClaimReserveCoverageBps <= 10_000, "claim coverage too high");
+        require(deploymentConfig.minimumBuybackReserveCoverageBps <= 10_000, "buyback coverage too high");
+        require(deploymentConfig.distressCurePeriod > 0, "cure period=0");
         if (
             deploymentConfig.matchingEngineMakerFeeBps > 0 || deploymentConfig.matchingEngineTakerFeeBps > 0
         ) {
@@ -442,8 +457,24 @@ contract Deploy {
         secondaryVenue.setEmergencyGuardian(emergencyControllerAddress);
         riskControls.setEmergencyGuardian(emergencyControllerAddress);
         matchingEngine.setEmergencyGuardian(emergencyControllerAddress);
+        token.setLifecycleController(emergencyControllerAddress);
+        pool.setLifecycleController(emergencyControllerAddress);
+        distributor.setLifecycleController(emergencyControllerAddress);
+        vault.setLifecycleController(emergencyControllerAddress);
+        secondaryVenue.setLifecycleController(emergencyControllerAddress);
+        riskControls.setLifecycleController(emergencyControllerAddress);
+        matchingEngine.setLifecycleController(emergencyControllerAddress);
         SystemEmergencyController(emergencyControllerAddress).setAdvancedMarketStack(
             address(matchingEngine), address(riskControls)
+        );
+        SystemEmergencyController(emergencyControllerAddress).setReserveObligations(
+            deploymentConfig.requiredClaimReserveFloor, deploymentConfig.requiredBuybackReserveFloor
+        );
+        SystemEmergencyController(emergencyControllerAddress).setDistressThresholds(
+            deploymentConfig.minimumClaimReserveCoverageBps,
+            deploymentConfig.minimumBuybackReserveCoverageBps,
+            deploymentConfig.maxReportingDefaults,
+            deploymentConfig.distressCurePeriod
         );
     }
 }

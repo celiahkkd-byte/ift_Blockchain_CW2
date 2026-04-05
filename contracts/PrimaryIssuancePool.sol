@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {IPrimaryIssuancePoolMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
@@ -26,6 +27,7 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
     address public saleAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     bool public investorEligibilityEnforced;
 
@@ -35,6 +37,7 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
     event SaleAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationSaleCloseLockUpdated(bool locked);
     event InvestorEligibilityEnforcementUpdated(bool enabled);
@@ -92,6 +95,12 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         require(newRoleManager == address(0) || newRoleManager.code.length > 0, "role manager not contract");
         emit RoleManagerUpdated(roleManager, newRoleManager);
         roleManager = newRoleManager;
+    }
+
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
     }
 
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
@@ -171,7 +180,8 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
             );
         } else {
             require(
-                msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
+                msg.sender == owner || msg.sender == saleAdmin || msg.sender == lifecycleController
+                    || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
                 "owner/sale admin only"
             );
             require(!migrationSaleCloseLocked, "migration close locked");
@@ -220,6 +230,7 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
     }
 
     function _processPurchase(address buyer, address recipient, uint256 paymentAmount, uint256 tokenAmount) internal {
+        require(_protocolState() == 0, "protocol restricted");
         require(!saleClosed, "sale closed");
         require(recipient != address(0), "recipient=0");
         if (investorEligibilityEnforced) {
@@ -251,5 +262,13 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
     function _isEligibleInvestor(address account) internal view returns (bool) {
         return _hasRole(SystemRoles.ALLOWLIST_BYPASS_ROLE, account)
             || _hasRole(SystemRoles.ELIGIBLE_INVESTOR_ROLE, account);
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 }

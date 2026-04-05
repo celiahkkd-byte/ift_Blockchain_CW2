@@ -27,6 +27,12 @@ preflight_environment() {
   log_note "revenue operator: $REVENUE_OPERATOR"
   log_note "residual revenue recipient: $RESIDUAL_REVENUE_RECIPIENT"
   log_note "matching fee recipient: $MATCHING_ENGINE_FEE_RECIPIENT"
+  log_note "claim reserve floor: ${REQUIRED_CLAIM_RESERVE_FLOOR:-0}"
+  log_note "buyback reserve floor: ${REQUIRED_BUYBACK_RESERVE_FLOOR:-0}"
+  log_note "claim coverage floor (bps): ${MIN_CLAIM_RESERVE_COVERAGE_BPS:-0}"
+  log_note "buyback coverage floor (bps): ${MIN_BUYBACK_RESERVE_COVERAGE_BPS:-0}"
+  log_note "max reporting defaults: ${MAX_REPORTING_DEFAULTS:-0}"
+  log_note "distress cure period (s): ${DISTRESS_CURE_PERIOD:-0}"
 }
 
 preflight_rpc() {

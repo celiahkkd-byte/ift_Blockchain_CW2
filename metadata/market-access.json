@@ -1,6 +1,6 @@
 {
   "name": "SVT Transfer Venue and Market Access Policy",
-  "description": "Project-owned market access metadata for Steam Revenue Token (SVT). This file covers both transfer-venue policy and signed-order market policy unless the operator later chooses to publish split documents.",
+  "description": "Project-owned market access metadata for Steam Revenue Token (SVT) Protocol V2. This file covers both transfer-venue policy and signed-order market policy unless the operator later chooses to publish split documents.",
   "document_type": "Transfer Venue and Market Policy Metadata",
   "project": "Steam Revenue Tokenisation",
   "issuer_role": "SPV issuer",
@@ -12,7 +12,13 @@
     "TRANSFER_VENUE_POLICY_URI": "metadata/market-access.json",
     "MARKET_POLICY_URI": "metadata/market-access.json"
   },
-  "summary": "Secondary-market access for SVT is designed as a layered structure: ERC-20 transferability, a custodial listing venue, a signed-order matching stack, optional external venue support, and an optional funded buyback path.",
+  "summary": "Secondary-market access for SVT is designed as a layered structure: ERC-20 transferability in Normal operation, a custodial listing venue, a signed-order matching stack, optional external venue support, and an optional funded buyback path, all subject to state-aware restrictions in Distress and Liquidation.",
+  "protocol_state_model": [
+    "Normal",
+    "Distress",
+    "Liquidation",
+    "Closed"
+  ],
   "secondary_market_layers": [
     "Peer-to-peer or OTC ERC-20 transfer between counterparties",
     "SecondaryTradingVenue for custodial escrow-and-purchase secondary listings",
@@ -23,13 +29,17 @@
   "transfer_venue_policy": {
     "registry_rule": "TransferVenueRegistry records supported venues, claim-exclusion status, settlement-asset policy, and reference AMM configuration.",
     "claim_exclusion_rule": "Any supported venue intentionally holding SVT inventory should be registered correctly so venue inventory is included or excluded from claimable supply as intended.",
-    "deprecation_rule": "Deprecated venues should be marked and, where required, closed under migration or emergency procedures."
+    "deprecation_rule": "Deprecated venues should be marked and, where required, closed under migration or emergency procedures.",
+    "distress_rule": "During Distress, venue-led secondary activity may be restricted or closed while direct holder claims and corrective reporting remain available.",
+    "liquidation_rule": "During Liquidation, ordinary venue activity should be treated as disabled unless explicitly reintroduced through a later protocol version."
   },
   "signed_order_market_policy": {
     "order_book_rule": "SignedOrderBook is the canonical hashing, nonce-management, cancellation, and fill-tracking layer for signed orders.",
     "matching_rule": "MatchingEngine enforces maker-taker pricing, fee checks, order-class controls, and execution halts.",
     "settlement_rule": "SettlementRouter performs non-custodial settlement transfers for matched orders.",
-    "risk_control_rule": "MarketRiskControls governs settlement-asset allowlisting, protocol fee caps, blocked order classes, and trading halts."
+    "risk_control_rule": "MarketRiskControls governs settlement-asset allowlisting, protocol fee caps, blocked order classes, and trading halts.",
+    "distress_rule": "The signed-order stack is expected to close or halt in Distress unless governance intentionally reauthorises it after cure.",
+    "liquidation_rule": "The signed-order stack should remain halted in Liquidation and Closed states."
   },
   "amm_policy": {
     "recommended_fee_tier_bps": 3000,
@@ -46,7 +56,7 @@
       "Any registered venue inventory intentionally marked as claim-excluded"
     ]
   },
-  "market_risk_notice": "Transferability can improve market access, but it does not guarantee deep secondary-market liquidity, stable pricing, or continuous venue availability.",
+  "market_risk_notice": "Transferability can improve market access, but it does not guarantee deep secondary-market liquidity, stable pricing, or continuous venue availability. Distress or liquidation thresholds can additionally restrict venue-led trading even when peer-to-peer transfer remains technically possible in earlier lifecycle states.",
   "repository": "https://github.com/celiahkkd-byte/ift_Blockchain_CW2",
   "operator_note": "If the operator later wants separate URIs for venue policy and signed-order policy, this file can be split at publication time. Until then, the same uploaded JSON should back both TRANSFER_VENUE_POLICY_URI and MARKET_POLICY_URI."
 }

@@ -52,6 +52,12 @@ Fill in at minimum:
 | `TOKEN_INITIAL_SUPPLY`    | Fixed supply in smallest unit (e.g. 1e24)        |
 | `SALE_INVENTORY`          | Inventory released to PrimaryIssuancePool        |
 | `TOKEN_PRICE`             | Price per token in settlement-token smallest unit|
+| `REQUIRED_CLAIM_RESERVE_FLOOR` | Claim-support floor used by V2 distress logic |
+| `REQUIRED_BUYBACK_RESERVE_FLOOR` | Buyback-support floor used by V2 distress logic |
+| `MIN_CLAIM_RESERVE_COVERAGE_BPS` | Minimum claim coverage ratio before Distress |
+| `MIN_BUYBACK_RESERVE_COVERAGE_BPS` | Minimum buyback coverage ratio before Distress |
+| `MAX_REPORTING_DEFAULTS`  | Number of defaulted periods tolerated before Distress |
+| `DISTRESS_CURE_PERIOD`    | Seconds allowed to cure Distress before Liquidation |
 | `CONTRACT_URI`            | IPFS URI for contract.json                       |
 | `ASSET_DOCUMENT_URI`      | IPFS URI for asset.json                          |
 | `POLICY_URI`              | IPFS URI for policy.json                         |
@@ -81,6 +87,7 @@ This checks:
 - deployer native balance
 - optional settlement-token balance threshold
 - local build and full test suite
+- V2 distress/liquidation threshold configuration completeness
 
 Fix any failures before deploying.
 
@@ -94,6 +101,10 @@ This now runs the same preflight first, then broadcasts `script/Deploy.s.sol`
 to the configured RPC using `--slow --broadcast -vv`. On success, the console
 prints a clean address summary and the broadcast record path.
 
+`SVT Protocol V2` should be treated as a fresh deployment version. If an older
+Sepolia rollout exists, prefer redeploying the full module suite rather than
+trying to retrofit only the controller parameters.
+
 ## 5. Verify
 
 After deployment, confirm:
@@ -105,6 +116,10 @@ After deployment, confirm:
   (`proposeRevenueDistributor` + `acceptTokenBinding`).
 - Settlement token address is correct on all modules.
 - Metadata URIs are set on the token contract.
+- `SystemEmergencyController` is the lifecycle controller for the token, pool,
+  distributor, buyback vault, secondary venue, market risk controls, and
+  matching engine.
+- Distress thresholds on `SystemEmergencyController` match the values in `.env`.
 
 ## 6. Operate
 
@@ -112,6 +127,7 @@ After deployment, confirm:
 |----------------------------|-----------------------------------------------------|
 | Purchase SVT               | Buyer approves settlement token, calls `pool.purchase(...)` |
 | Deposit revenue            | Operator calls `distributor.depositRevenue(...)`     |
+| File obligation/report     | Operator calls `distributor.schedulePeriodObligation(...)` then `distributor.filePeriodReport(...)` |
 | Claim revenue              | Holder calls `distributor.claimRevenue()`            |
 | Create secondary listing   | Holder approves venue, calls `venue.createListing(...)` |
 | Fund buyback               | Owner calls `vault.fundBuybackReserve(...)`          |
