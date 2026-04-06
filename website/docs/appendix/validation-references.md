@@ -8,10 +8,14 @@ description: Reference list for the main validation scripts, workflows, and test
 ## Core Validation Commands
 
 ```bash
-forge build
-forge test
+forge build --offline
+forge test -q --offline
 zsh script/validate-clean.sh
 ```
+
+Use the offline variants as the default local validation path. They avoid
+unnecessary external lookups and are more reliable in constrained macOS
+runners.
 
 ## Governed Validation Commands
 

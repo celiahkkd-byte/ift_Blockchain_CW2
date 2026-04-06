@@ -9,7 +9,7 @@ slug: /contracts/api/revenue-distributor
 **Module Area:** Core Product Layer
 
 # RevenueDistributor
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5eadc81da59917cf025fa3c70a026882b1eb0ac/contracts/RevenueDistributor.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5eadc81da59917cf025fa3c70a026882b1eb0ac/contracts/RevenueDistributor.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/RevenueDistributor.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/RevenueDistributor.sol)
 **Inherits:** `Owned`, `ReentrancyGuard`, `IRevenueDistributorHook`, `TimelockedGovernance`, `TimelockedRecovery`, `IRevenueDistributorMigrationControl`
 
 **Title:**
@@ -413,7 +413,7 @@ Returns the bound SVT token contract.
 
 
 ```solidity
-function productToken() public view returns (SteamRevenueToken);
+function productToken() external view returns (SteamRevenueToken);
 ```
 **Returns**
 
@@ -428,7 +428,7 @@ Returns the primary-sale pool whose inventory is excluded from claims.
 
 
 ```solidity
-function primarySalePool() public view returns (PrimaryIssuancePool);
+function primarySalePool() external view returns (PrimaryIssuancePool);
 ```
 **Returns**
 
@@ -443,7 +443,7 @@ Returns the settlement token used for revenue deposits and holder payouts.
 
 
 ```solidity
-function settlementToken() public view returns (IERC20);
+function settlementToken() external view returns (IERC20);
 ```
 **Returns**
 
@@ -1314,6 +1314,24 @@ function _allocateLiquidationRevenue(uint256 amount, uint256 eligibleSupply)
     returns (uint256 allocatedAmount, uint256 roundingDust);
 ```
 
+### _accumulativeRevenueOf
+
+
+```solidity
+function _accumulativeRevenueOf(
+    address account,
+    uint256 magnifiedPerShare,
+    mapping(address => int256) storage corrections
+) internal view returns (uint256);
+```
+
+### _withdrawableRevenueOf
+
+
+```solidity
+function _withdrawableRevenueOf(uint256 accumulative, uint256 alreadyWithdrawn) internal pure returns (uint256);
+```
+
 ### _recordDistribution
 
 
@@ -1415,6 +1433,13 @@ function _requireCanonicalPeriodLabel(string calldata periodLabel) internal pure
 function _periodInDefault(bytes32 periodKey) internal view returns (bool);
 ```
 
+### _onlyPauseAuthority
+
+
+```solidity
+function _onlyPauseAuthority() internal view;
+```
+
 ### _onlyOwnerOrRevenueOperator
 
 
@@ -1427,6 +1452,48 @@ function _onlyOwnerOrRevenueOperator() internal view;
 
 ```solidity
 function _onlyDistributionAuthority() internal view;
+```
+
+### _onlyVenueRegistryAuthority
+
+
+```solidity
+function _onlyVenueRegistryAuthority() internal view;
+```
+
+### _onlyOwnerOrMigrationCoordinator
+
+
+```solidity
+function _onlyOwnerOrMigrationCoordinator() internal view;
+```
+
+### _onlyOwnerOrLifecycleController
+
+
+```solidity
+function _onlyOwnerOrLifecycleController() internal view;
+```
+
+### _requireDepositsOpen
+
+
+```solidity
+function _requireDepositsOpen() internal view;
+```
+
+### _requireClaimsOpen
+
+
+```solidity
+function _requireClaimsOpen() internal view;
+```
+
+### _requireLiquidationOpen
+
+
+```solidity
+function _requireLiquidationOpen() internal view;
 ```
 
 ### _whenNotPaused
@@ -1450,18 +1517,11 @@ function _defaultReportHashAlgorithm(bytes32 reportHash) internal pure returns (
 function _isWhitespace(bytes1 character) internal pure returns (bool);
 ```
 
-### _magnifiedRevenueForBalance
+### _requireEligibleSupply
 
 
 ```solidity
-function _magnifiedRevenueForBalance(uint256 balance) internal view returns (uint256);
-```
-
-### _magnifiedLiquidationForBalance
-
-
-```solidity
-function _magnifiedLiquidationForBalance(uint256 balance) internal view returns (uint256);
+function _requireEligibleSupply() internal view returns (uint256 eligibleSupply);
 ```
 
 ### _maxSafeMagnifiedRevenuePerShare
@@ -1478,11 +1538,28 @@ function _maxSafeMagnifiedRevenuePerShare() internal view returns (uint256);
 function _requireActiveBinding() internal view;
 ```
 
+### _collectSettlementToken
+
+
+```solidity
+function _collectSettlementToken(uint256 amount) internal;
+```
+
 ### _lockTokenBindingIfNeeded
 
 
 ```solidity
 function _lockTokenBindingIfNeeded() internal;
+```
+
+### _splitHolderAndResidualAmounts
+
+
+```solidity
+function _splitHolderAndResidualAmounts(uint256 grossAmount)
+    internal
+    view
+    returns (uint256 holderAmount, uint256 residualAmount);
 ```
 
 ### _isExcludedHolder
@@ -1715,6 +1792,289 @@ event DistributionSnapshotRecorded(
 );
 ```
 
+## Errors
+### ZeroAddress
+
+```solidity
+error ZeroAddress();
+```
+
+### NotContract
+
+```solidity
+error NotContract();
+```
+
+### PoolTokenMismatch
+
+```solidity
+error PoolTokenMismatch();
+```
+
+### Unauthorized
+
+```solidity
+error Unauthorized();
+```
+
+### AlreadyPaused
+
+```solidity
+error AlreadyPaused();
+```
+
+### NotPaused
+
+```solidity
+error NotPaused();
+```
+
+### NotPendingBinding
+
+```solidity
+error NotPendingBinding();
+```
+
+### InvalidDueAt
+
+```solidity
+error InvalidDueAt();
+```
+
+### ObligationExists
+
+```solidity
+error ObligationExists();
+```
+
+### ProtocolClosedState
+
+```solidity
+error ProtocolClosedState();
+```
+
+### ObligationMissing
+
+```solidity
+error ObligationMissing();
+```
+
+### ReportAlreadyFiled
+
+```solidity
+error ReportAlreadyFiled();
+```
+
+### ComplianceMissing
+
+```solidity
+error ComplianceMissing();
+```
+
+### InvalidVenue
+
+```solidity
+error InvalidVenue();
+```
+
+### VenueExclusionUnchanged
+
+```solidity
+error VenueExclusionUnchanged();
+```
+
+### ExcludedInventoryUnderflow
+
+```solidity
+error ExcludedInventoryUnderflow();
+```
+
+### ShareOutOfRange
+
+```solidity
+error ShareOutOfRange();
+```
+
+### LiquidationActive
+
+```solidity
+error LiquidationActive();
+```
+
+### LiquidationInactive
+
+```solidity
+error LiquidationInactive();
+```
+
+### DepositsFrozen
+
+```solidity
+error DepositsFrozen();
+```
+
+### ClaimsFrozen
+
+```solidity
+error ClaimsFrozen();
+```
+
+### AmountZero
+
+```solidity
+error AmountZero();
+```
+
+### EligibleSupplyZero
+
+```solidity
+error EligibleSupplyZero();
+```
+
+### UnsupportedSettlementToken
+
+```solidity
+error UnsupportedSettlementToken();
+```
+
+### AccountZero
+
+```solidity
+error AccountZero();
+```
+
+### RevenueOutstanding
+
+```solidity
+error RevenueOutstanding();
+```
+
+### LiquidationOutstanding
+
+```solidity
+error LiquidationOutstanding();
+```
+
+### ProtectedToken
+
+```solidity
+error ProtectedToken();
+```
+
+### TokenOnly
+
+```solidity
+error TokenOnly();
+```
+
+### NothingClaimable
+
+```solidity
+error NothingClaimable();
+```
+
+### ClaimsLiquidityInsufficient
+
+```solidity
+error ClaimsLiquidityInsufficient();
+```
+
+### AmountTooLarge
+
+```solidity
+error AmountTooLarge();
+```
+
+### MagnifiedOverflow
+
+```solidity
+error MagnifiedOverflow();
+```
+
+### ReportNotFiled
+
+```solidity
+error ReportNotFiled();
+```
+
+### ReportUriMismatch
+
+```solidity
+error ReportUriMismatch();
+```
+
+### ReportHashMismatch
+
+```solidity
+error ReportHashMismatch();
+```
+
+### HashAlgorithmMismatch
+
+```solidity
+error HashAlgorithmMismatch();
+```
+
+### PeriodAlreadyProcessed
+
+```solidity
+error PeriodAlreadyProcessed();
+```
+
+### ReportMissing
+
+```solidity
+error ReportMissing();
+```
+
+### HashAlgorithmMissing
+
+```solidity
+error HashAlgorithmMissing();
+```
+
+### PeriodEmpty
+
+```solidity
+error PeriodEmpty();
+```
+
+### PeriodPadded
+
+```solidity
+error PeriodPadded();
+```
+
+### PeriodCharInvalid
+
+```solidity
+error PeriodCharInvalid();
+```
+
+### DistributorPaused
+
+```solidity
+error DistributorPaused();
+```
+
+### TokenNotBound
+
+```solidity
+error TokenNotBound();
+```
+
+### HolderShareZero
+
+```solidity
+error HolderShareZero();
+```
+
+### HolderShareTooSmall
+
+```solidity
+error HolderShareTooSmall();
+```
+
 ## Structs
 ### DistributionRecord
 
@@ -1776,8 +2136,6 @@ struct GrossRevenueContext {
     uint256 holderAmount;
     uint256 residualAmount;
     uint256 eligibleSupply;
-    uint256 balanceBefore;
-    uint256 balanceAfter;
 }
 ```
 

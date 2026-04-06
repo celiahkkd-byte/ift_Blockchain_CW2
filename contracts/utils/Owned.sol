@@ -2,6 +2,10 @@
 pragma solidity ^0.8.24;
 
 abstract contract Owned {
+    error OwnerZeroAddress();
+    error PendingOwnerOnly();
+    error OwnerOnly();
+
     address public owner;
     address public pendingOwner;
 
@@ -15,13 +19,13 @@ abstract contract Owned {
     }
 
     constructor(address initialOwner) {
-        require(initialOwner != address(0), "owner=0");
+        if (initialOwner == address(0)) revert OwnerZeroAddress();
         owner = initialOwner;
         emit OwnershipTransferred(address(0), initialOwner);
     }
 
     function transferOwnership(address newOwner) public onlyOwner {
-        require(newOwner != address(0), "owner=0");
+        if (newOwner == address(0)) revert OwnerZeroAddress();
         pendingOwner = newOwner;
         emit OwnershipTransferStarted(owner, newOwner);
     }
@@ -33,7 +37,7 @@ abstract contract Owned {
     }
 
     function acceptOwnership() public {
-        require(msg.sender == pendingOwner, "pending owner only");
+        if (msg.sender != pendingOwner) revert PendingOwnerOnly();
 
         address previousOwner = owner;
         owner = pendingOwner;
@@ -43,6 +47,6 @@ abstract contract Owned {
     }
 
     function _onlyOwner() internal view {
-        require(msg.sender == owner, "owner only");
+        if (msg.sender != owner) revert OwnerOnly();
     }
 }

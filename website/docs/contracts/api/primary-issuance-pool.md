@@ -9,7 +9,7 @@ slug: /contracts/api/primary-issuance-pool
 **Module Area:** Core Product Layer
 
 # PrimaryIssuancePool
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5eadc81da59917cf025fa3c70a026882b1eb0ac/contracts/PrimaryIssuancePool.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5eadc81da59917cf025fa3c70a026882b1eb0ac/contracts/PrimaryIssuancePool.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/PrimaryIssuancePool.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/PrimaryIssuancePool.sol)
 **Inherits:** `Owned`, `ReentrancyGuard`, `TimelockedRecovery`, `IPrimaryIssuancePoolMigrationControl`
 
 **Title:**

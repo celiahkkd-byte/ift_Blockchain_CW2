@@ -49,9 +49,16 @@ The repository's validation story is built around several layers:
 
 ### 1. Local Validation
 
-- `forge build`
-- `forge test`
+- `forge build --offline`
+- `forge test -q --offline`
 - `zsh script/validate-clean.sh`
+
+`--offline` is the repository default for local validation. It avoids
+unnecessary external lookups during test runs and keeps the validation path
+stable in constrained macOS runners. If a sandboxed runner compiles
+successfully and then panics inside Rust's `system-configuration` crate after
+an `evm::traces::external` warning, that is an environment-level tooling issue
+rather than a Solidity failure; re-run with `--offline` first.
 
 ### 2. Governed Release Gates
 
@@ -65,6 +72,7 @@ The repository's validation story is built around several layers:
 On Sepolia or in a classroom-style demo, the project demonstrates:
 
 - deployment of the major module stack
+- deployment through owner-led or governed paths depending on the demonstration objective
 - token-to-distributor binding
 - treasury inventory release into sale inventory
 - primary purchase flow

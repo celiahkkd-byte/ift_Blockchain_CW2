@@ -104,15 +104,87 @@ zsh script/validate-clean.sh
 
 ### Deployment Paths
 
-| Path               | Guide                                              | When to use                      |
-|--------------------|----------------------------------------------------|----------------------------------|
-| **Owner-led**      | [docs/owner-led-quickstart.md](docs/owner-led-quickstart.md) | Single-wallet demo or coursework |
-| **Governed**       | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Timelock + multisig rollout |
-| **Remix**          | [docs/remix-deployment.md](docs/remix-deployment.md) | Classroom / MetaMask demo        |
+| Path                    | Guide                                              | When to use                                 |
+|-------------------------|----------------------------------------------------|---------------------------------------------|
+| **Owner-led full-stack**| [docs/owner-led-quickstart.md](docs/owner-led-quickstart.md) | Single-wallet 12-module demo or coursework  |
+| **Governed full-stack** | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Timelock + multisig rollout                 |
+| **Remix**               | [docs/remix-deployment.md](docs/remix-deployment.md) | Classroom / MetaMask demo                   |
 
 For attachment-only inspection in Remix, use the dedicated interface layer in
 `contracts/remix/`; usage and module mapping are documented in
 [docs/remix-interface-layer.md](docs/remix-interface-layer.md).
+
+### Owner-Led Sepolia Runbook
+
+The sequence below is the shortest owner-led full-stack deployment flow on
+Sepolia. It clears old generated artifacts, rebuilds the contracts, loads `.env`
+into the shell session, runs the preflight gate, broadcasts the deployment, and
+then extracts the deployed contract addresses from the broadcast record.
+
+1. Enter the repository and clear old generated deployment/build artifacts so
+   the next run starts from a clean local record.
+
+```bash
+cd /Users/celiawong/Desktop/BH_007blockchain_CW2
+rm -rf broadcast cache out
+```
+
+2. Rebuild the contracts before deployment.
+
+```bash
+forge build
+```
+
+3. Export `.env` into the current shell so Foundry and the wrapper scripts can
+   read the deployment values.
+
+```bash
+set -a
+source .env
+set +a
+```
+
+4. Run the owner-led preflight checks. This validates runtime tools, required
+   environment variables, RPC reachability, settlement-token visibility, wallet
+   funding, and the local build/test gate.
+
+```bash
+zsh script/preflight-owner-led-testnet.sh
+```
+
+5. Run the owner-led broadcast wrapper. This executes the full deployment using
+   `--broadcast --slow -vv` and then prints the address summary.
+
+```bash
+zsh script/deploy-testnet.sh
+```
+
+6. Inspect the Sepolia broadcast folder that Foundry created for `Deploy.s.sol`.
+
+```bash
+ls broadcast/Deploy.s.sol/11155111
+```
+
+7. Parse `run-latest.json` to print each created contract and its deployed
+   address. `11155111` is the Sepolia chain id used in the default runbook.
+
+```bash
+python3 - <<'PY'
+import json
+
+path = "broadcast/Deploy.s.sol/11155111/run-latest.json"
+
+with open(path, "r") as f:
+    data = json.load(f)
+
+for tx in data.get("transactions", []):
+    if tx.get("transactionType") == "CREATE":
+        name = tx.get("contractName", "UNKNOWN")
+        addr = tx.get("contractAddress", "")
+        if addr:
+            print(f"{name}: {addr}")
+PY
+```
 
 ### Metadata and URI Mapping
 
@@ -242,6 +314,24 @@ forge build --offline          # compilation
 forge test -q --offline        # full suite
 zsh script/validate-clean.sh   # clean validation wrapper
 ```
+
+`--offline` is the repository default for local validation because it avoids
+unnecessary external lookups during test runs. In constrained macOS runners
+such as sandboxed Codex sessions, plain `forge test` can compile successfully
+and then panic inside Rust's `system-configuration` crate after emitting an
+`evm::traces::external` warning. The contracts are not failing in that case;
+the workaround is to rerun with `--offline`. Outside the sandbox, plain
+`forge test` is expected to work normally.
+
+If you also see:
+
+```text
+failed to flush signature cache ... ~/.foundry/cache/signatures: Operation not permitted
+```
+
+that indicates the runner cannot write to the global Foundry cache directory.
+It does not mean the repository or contract code is broken. In a normal local
+shell where `~/.foundry` is writable, the warning should disappear.
 
 Test organisation:
 

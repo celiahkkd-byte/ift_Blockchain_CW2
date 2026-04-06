@@ -40,6 +40,9 @@ jobs:
 
       - name: Build documentation site
         working-directory: website
+        env:
+          DOCUSAURUS_URL: https://celiahkkd-byte.github.io
+          DOCUSAURUS_BASE_URL: /ift_Blockchain_CW2/
         run: npm run build
 
       - name: Configure GitHub Pages

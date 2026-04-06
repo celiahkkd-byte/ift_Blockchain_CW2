@@ -84,6 +84,9 @@ For the governed path, additional timelock variables are required. See the [Depl
 
 The shell wrappers are fail-closed: they reject zero-address placeholders, malformed private keys, placeholder-style URIs, and incomplete governed address books before any `forge script` is invoked.
 
+Owner-led and governed flows both expect the explicit distress / liquidation
+threshold variables in `.env`.
+
 ## Step 3: Build And Test Locally
 
 Before deploying to Sepolia, confirm the build and test suite pass:
@@ -92,6 +95,15 @@ Before deploying to Sepolia, confirm the build and test suite pass:
 forge build --offline
 forge test -q --offline
 ```
+
+This project treats `--offline` as the safe default for local validation. It
+avoids external signature / explorer lookups that are not required to execute
+the Solidity test suite itself.
+
+If a constrained macOS runner prints an `evm::traces::external` warning and
+then panics inside Rust's `system-configuration` crate, that points to the
+local execution environment rather than a contract regression. Re-run with
+`--offline` first.
 
 ## Step 4: Deploy
 
@@ -110,7 +122,7 @@ set -a && source .env && set +a
 forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC_URL" --broadcast --slow -vv
 ```
 
-This deploys all fourteen modules and wires them in a single broadcast.
+This deploys the full 12-module product and market stack in a single broadcast.
 
 ### Option B — Governed Deployment
 
@@ -179,6 +191,19 @@ For the full launch-candidate gate:
 ```bash
 zsh script/release-governed-testnet.sh
 ```
+
+For owner-led full-stack validation, check at least:
+
+1. token-to-distributor binding
+2. venue registration in `TransferVenueRegistry`
+3. `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine` wiring
+4. emergency-controller lifecycle and guardian wiring
+5. sale inventory presence in `PrimaryIssuancePool`
+6. issuance through `purchase(...)`
+7. transferability through wallet transfer, `SecondaryTradingVenue`, and signed-order settlement
+8. reporting, revenue deposit, and holder claim
+9. distress, liquidation activation, liquidation funding, and closure
+10. optional buyback funding, buyback price execution, and `redeemToBuyback(...)`
 
 ## Why Protocol Upgrades Require Redeployment
 

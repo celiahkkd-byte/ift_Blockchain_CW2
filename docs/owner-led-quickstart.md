@@ -139,7 +139,7 @@ After deployment, confirm:
 | Symptom                        | Check                                         |
 |--------------------------------|-----------------------------------------------|
 | `forge build` fails            | Solidity version, import paths                |
-| `forge test` fails             | Test output, `forge test -vvv` for traces     |
+| `forge test` fails             | Test output, `forge test -vvv --offline` for traces; use `--offline` first on constrained macOS runners |
 | Deploy script fails at env     | `.env` completeness, placeholder detection    |
 | Deploy reverts on-chain        | RPC URL, wallet balance, constructor args     |
 | Revenue claim returns 0        | Distributor binding, eligible supply > 0      |

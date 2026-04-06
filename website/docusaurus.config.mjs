@@ -1,12 +1,13 @@
-const isDev = process.env.NODE_ENV === "development";
+const siteUrl = process.env.DOCUSAURUS_URL ?? "http://localhost:3000";
+const baseUrl = process.env.DOCUSAURUS_BASE_URL ?? "/";
 
 const config = {
   title: "SVT Protocol",
   tagline: "Tokenised steam-network revenue rights with governed issuance, lifecycle controls, and auditable distribution.",
   favicon: "img/favicon.svg",
 
-  url: isDev ? "http://localhost:3000" : "https://celiahkkd-byte.github.io",
-  baseUrl: isDev ? "/" : "/ift_Blockchain_CW2/",
+  url: siteUrl,
+  baseUrl,
   trailingSlash: false,
 
   organizationName: "celiahkkd-byte",

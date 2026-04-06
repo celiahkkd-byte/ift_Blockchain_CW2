@@ -2,6 +2,14 @@
 pragma solidity ^0.8.24;
 
 abstract contract TimelockedRecovery {
+    error RecoveryDelayTooShort();
+    error RecoveryAlreadyPending();
+    error RecoveryNotPending();
+    error RecoveryStillTimelocked();
+    error RecoveryTokenZeroAddress();
+    error RecoveryRecipientZeroAddress();
+    error RecoveryAmountZero();
+
     uint256 public constant MINIMUM_RECOVERY_DELAY = 1 days;
     uint256 public constant DEFAULT_RECOVERY_DELAY = 3 days;
 
@@ -48,16 +56,16 @@ abstract contract TimelockedRecovery {
     }
 
     function _setRecoveryDelay(uint256 newDelay) internal {
-        require(newDelay >= MINIMUM_RECOVERY_DELAY, "delay too short");
+        if (newDelay < MINIMUM_RECOVERY_DELAY) revert RecoveryDelayTooShort();
         emit RecoveryDelayUpdated(recoveryDelay, newDelay);
         recoveryDelay = newDelay;
     }
 
     function _queueRecovery(address tokenAddress, address recipient, uint256 amount) internal {
-        require(!_recoveryPending, "recovery pending");
-        require(tokenAddress != address(0), "token=0");
-        require(recipient != address(0), "recipient=0");
-        require(amount > 0, "amount=0");
+        if (_recoveryPending) revert RecoveryAlreadyPending();
+        if (tokenAddress == address(0)) revert RecoveryTokenZeroAddress();
+        if (recipient == address(0)) revert RecoveryRecipientZeroAddress();
+        if (amount == 0) revert RecoveryAmountZero();
 
         uint256 executeAfter = block.timestamp + recoveryDelay;
         _pendingRecovery = RecoveryRequest({
@@ -72,7 +80,7 @@ abstract contract TimelockedRecovery {
     }
 
     function _cancelRecovery() internal {
-        require(_recoveryPending, "no recovery pending");
+        if (!_recoveryPending) revert RecoveryNotPending();
         RecoveryRequest memory request = _pendingRecovery;
         delete _pendingRecovery;
         _recoveryPending = false;
@@ -86,9 +94,9 @@ abstract contract TimelockedRecovery {
     }
 
     function _consumeRecovery() internal returns (address tokenAddress, address recipient, uint256 amount) {
-        require(_recoveryPending, "no recovery pending");
+        if (!_recoveryPending) revert RecoveryNotPending();
         RecoveryRequest memory request = _pendingRecovery;
-        require(block.timestamp >= request.executeAfter, "recovery timelocked");
+        if (block.timestamp < request.executeAfter) revert RecoveryStillTimelocked();
 
         delete _pendingRecovery;
         _recoveryPending = false;

@@ -20,6 +20,18 @@ npm run docs:generate
 npm run build
 ```
 
+Local builds default to `baseUrl=/`, so the generated site can be previewed
+directly without a GitHub Pages subpath. The GitHub Pages workflow overrides the
+site origin and subpath explicitly through:
+
+```bash
+DOCUSAURUS_URL=https://celiahkkd-byte.github.io
+DOCUSAURUS_BASE_URL=/ift_Blockchain_CW2/
+```
+
+If you need to preview the Pages-style build locally, pass those environment
+variables when running `npm run build`.
+
 The generated contract pages should not be edited directly. Improve NatSpec in `../contracts/` instead, then regenerate.
 
 ## Cover Image Workflow

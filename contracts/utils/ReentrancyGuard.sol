@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 abstract contract ReentrancyGuard {
+    error ReentrantCall();
+
     uint256 private constant NOT_ENTERED = 1;
     uint256 private constant ENTERED = 2;
 
@@ -14,7 +16,7 @@ abstract contract ReentrancyGuard {
     }
 
     function _nonReentrantBefore() internal {
-        require(_status == NOT_ENTERED, "reentrant");
+        if (_status != NOT_ENTERED) revert ReentrantCall();
         _status = ENTERED;
     }
 

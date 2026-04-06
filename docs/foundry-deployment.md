@@ -86,9 +86,9 @@ The current shell wrappers are fail-closed. They now reject zero-address
 placeholders, malformed private keys, placeholder-style URIs, and incomplete
 governed address books before `forge script` starts.
 
-Those wrappers also require the distress/liquidation threshold parameters
-above. This lifecycle upgrade should be treated as a new deployment rather
-than as an in-place patch to an older Sepolia deployment.
+Owner-led and governed flows require the distress/liquidation threshold
+parameters above. Any full-stack upgrade should be treated as a new deployment
+rather than as an in-place patch to an older Sepolia deployment.
 
 Recommended operator discipline:
 
@@ -115,6 +115,25 @@ For the shortest operator-facing version of the governed flow, see
 forge build --offline
 forge test -q --offline
 ```
+
+This repository intentionally treats `--offline` as the safe default for local
+validation. It avoids external signature / explorer lookups that are not needed
+to test the contracts themselves.
+
+If `forge test` is run without `--offline` inside a constrained macOS runner,
+the compile step may succeed and then panic inside Rust's
+`system-configuration` crate after an `evm::traces::external` warning. That is
+an environment-level tooling failure, not a Solidity regression. Re-run with
+`--offline` first.
+
+If a runner also prints:
+
+```text
+failed to flush signature cache ... ~/.foundry/cache/signatures: Operation not permitted
+```
+
+the runner cannot write to the global Foundry cache directory. In a normal
+local shell where `~/.foundry` is writable, the warning should not appear.
 
 ## 4. Optional Scripted Deployment
 
@@ -206,6 +225,9 @@ Optional but recommended delegated operator variables:
 
 The scripted deployment now creates:
 
+- `CoreTimelock`
+- `RoleManager`
+- `MigrationCoordinator`
 - `SteamRevenueToken`
 - `PrimaryIssuancePool`
 - `RevenueDistributor`
@@ -218,6 +240,21 @@ The scripted deployment now creates:
 - `MatchingEngine`
 - `SystemEmergencyController`
 - `SteamRevenueAnalytics`
+
+### Full-Stack Validation Checklist
+
+After an owner-led full-stack deployment, validate at least:
+
+1. `SteamRevenueToken.revenueDistributor()` points to the deployed distributor.
+2. `TransferVenueRegistry` recognises `SecondaryTradingVenue` and `MatchingEngine` as live transfer venues.
+3. `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine` are mutually wired with the expected fee recipient and fee values.
+4. `SystemEmergencyController` is the lifecycle controller / guardian for token, pool, distributor, vault, venue, risk controls, and matching stack where applicable.
+5. `SALE_INVENTORY` is present in `PrimaryIssuancePool`, or has been released manually from treasury if treasury and deployer differ.
+6. Primary issuance works: buy SVT through `PrimaryIssuancePool.purchase(...)`.
+7. Secondary transferability works through direct transfer, `SecondaryTradingVenue`, and signed-order settlement.
+8. Obligation and revenue flow works: schedule a period, file a report, deposit revenue, and claim from `RevenueDistributor`.
+9. Distress / liquidation path works: trigger `enterDistressFromThresholds()`, escalate through `enterLiquidationAfterCureFailure()`, fund liquidation proceeds, and then close through `closeLiquidationProtocol()`.
+10. Exit path works where required: fund `BuybackVault`, queue and execute a buyback price, activate buyback, approve the vault, and redeem through `redeemToBuyback(...)`.
 
 Note: `Deploy.s.sol` is a convenience owner-led rollout. `DeployGovernedSystem.s.sol`
 solves the ownership problem by deploying modules directly under the timelock,
