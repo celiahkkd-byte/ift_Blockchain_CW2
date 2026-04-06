@@ -11,6 +11,9 @@ import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
 import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
+/// @title Primary Issuance Pool
+/// @notice Primary-market inventory and purchase module for selling pre-minted SVT against a settlement token.
+/// @dev The pool distributes already existing treasury inventory and never mints new product tokens.
 contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPrimaryIssuancePoolMigrationControl {
     using SafeTransferLib for IERC20;
 
@@ -43,6 +46,13 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
     event InvestorEligibilityEnforcementUpdated(bool enabled);
     event TokensPurchased(address indexed buyer, address indexed recipient, uint256 paymentAmount, uint256 tokenAmount);
     event UnsoldInventoryWithdrawn(address indexed recipient, uint256 amount);
+
+    /// @notice Deploys the primary-sale pool for an existing product token and settlement asset pair.
+    /// @param initialOwner Owner with authority over sale policy and recovery actions.
+    /// @param saleTokenAddress Product token being sold from pool inventory.
+    /// @param paymentTokenAddress Settlement token used to purchase SVT.
+    /// @param initialProceedsRecipient Recipient of collected settlement-token proceeds.
+    /// @param initialPricePerToken Initial settlement-token price per whole SVT unit.
     constructor(
         address initialOwner,
         address saleTokenAddress,
@@ -64,23 +74,35 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         pricePerToken = initialPricePerToken;
     }
 
+    /// @notice Returns the product token sold by this pool.
+    /// @return The ERC-20 sale token instance.
     function saleToken() public view returns (IERC20) {
         return SALE_TOKEN;
     }
 
+    /// @notice Returns the settlement token collected for purchases.
+    /// @return The ERC-20 payment token instance.
     function paymentToken() public view returns (IERC20) {
         return PAYMENT_TOKEN;
     }
 
+    /// @notice Returns the token-unit scalar derived from the sale token decimals.
+    /// @return The base unit used for price and quote calculations.
     function saleTokenUnit() public view returns (uint256) {
         return SALE_TOKEN_UNIT;
     }
 
+    /// @notice Quotes how many product tokens a payment amount buys at the current price.
+    /// @param paymentAmount Settlement-token amount offered by the buyer.
+    /// @return Token amount purchasable at the current price.
     function quoteTokens(uint256 paymentAmount) public view returns (uint256) {
         require(pricePerToken > 0, "price=0");
         return (paymentAmount * SALE_TOKEN_UNIT) / pricePerToken;
     }
 
+    /// @notice Quotes the payment needed to purchase an exact product-token amount.
+    /// @param tokenAmount Desired SVT amount.
+    /// @return Settlement-token payment required, rounded up to preserve price discipline.
     function quotePayment(uint256 tokenAmount) public view returns (uint256) {
         require(pricePerToken > 0, "price=0");
         return _ceilDiv(tokenAmount * pricePerToken, SALE_TOKEN_UNIT);
@@ -126,10 +148,16 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         emergencyGuardian = newGuardian;
     }
 
+    /// @notice Returns the unsold pool inventory currently held by the contract.
+    /// @return Remaining sale inventory.
     function remainingInventory() external view returns (uint256) {
         return SALE_TOKEN.balanceOf(address(this));
     }
 
+    /// @notice Purchases as many SVT tokens as a payment amount will buy at the current price.
+    /// @param paymentAmount Settlement-token amount to spend.
+    /// @param recipient Recipient of the purchased SVT.
+    /// @return tokenAmount Product-token amount delivered to the recipient.
     function purchase(uint256 paymentAmount, address recipient) external nonReentrant returns (uint256 tokenAmount) {
         require(paymentAmount > 0, "amount=0");
 
@@ -139,6 +167,10 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         _processPurchase(msg.sender, recipient, paymentAmount, tokenAmount);
     }
 
+    /// @notice Purchases an exact SVT amount by charging the quoted payment amount.
+    /// @param tokenAmount Exact product-token amount requested.
+    /// @param recipient Recipient of the purchased SVT.
+    /// @return paymentAmount Settlement-token amount charged for the purchase.
     function purchaseExactTokens(uint256 tokenAmount, address recipient)
         external
         nonReentrant
@@ -150,6 +182,8 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         _processPurchase(msg.sender, recipient, paymentAmount, tokenAmount);
     }
 
+    /// @notice Updates the wallet that receives primary-sale proceeds.
+    /// @param newRecipient New proceeds recipient.
     function setProceedsRecipient(address newRecipient) external {
         require(
             msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
@@ -160,6 +194,8 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         proceedsRecipient = newRecipient;
     }
 
+    /// @notice Updates the settlement-token price used by the pool.
+    /// @param newPricePerToken New price per whole SVT unit.
     function setPricePerToken(uint256 newPricePerToken) external {
         require(
             msg.sender == owner || msg.sender == saleAdmin || _hasRole(SystemRoles.SALE_ADMIN_ROLE, msg.sender),
@@ -170,6 +206,8 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         pricePerToken = newPricePerToken;
     }
 
+    /// @notice Opens or closes the primary sale based on operational or lifecycle needs.
+    /// @param closed True to close the sale, false to reopen it when permitted.
     function setSaleClosed(bool closed) external {
         if (closed) {
             require(
@@ -191,6 +229,8 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         emit SaleStatusUpdated(closed);
     }
 
+    /// @notice Forces the migration-specific sale-close state used during successor cut-over.
+    /// @param closed True to lock the sale closed for migration, false to release the lock when owner-controlled.
     function setMigrationSaleClosed(bool closed) external override {
         require(msg.sender == owner || msg.sender == migrationCoordinator, "owner/coordinator only");
         if (msg.sender == migrationCoordinator) {
@@ -202,6 +242,9 @@ contract PrimaryIssuancePool is Owned, ReentrancyGuard, TimelockedRecovery, IPri
         emit SaleStatusUpdated(closed);
     }
 
+    /// @notice Withdraws unsold inventory from the pool.
+    /// @param recipient Recipient of the withdrawn inventory.
+    /// @param amount Amount of unsold SVT to withdraw.
     function withdrawUnsoldInventory(address recipient, uint256 amount) external onlyOwner {
         require(recipient != address(0), "recipient=0");
         require(amount > 0, "amount=0");

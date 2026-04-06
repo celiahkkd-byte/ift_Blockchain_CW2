@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a1628"/>
+      <stop offset="100%" stop-color="#162544"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d4a853"/>
+      <stop offset="100%" stop-color="#f0c96e"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softGlow">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bg)"/>
+
+  <!-- Subtle grid pattern -->
+  <g opacity="0.04" stroke="#60a5fa" stroke-width="0.5">
+    <line x1="0" y1="0" x2="0" y2="630" /><line x1="60" y1="0" x2="60" y2="630" />
+    <line x1="120" y1="0" x2="120" y2="630" /><line x1="180" y1="0" x2="180" y2="630" />
+    <line x1="240" y1="0" x2="240" y2="630" /><line x1="300" y1="0" x2="300" y2="630" />
+    <line x1="360" y1="0" x2="360" y2="630" /><line x1="420" y1="0" x2="420" y2="630" />
+    <line x1="480" y1="0" x2="480" y2="630" /><line x1="540" y1="0" x2="540" y2="630" />
+    <line x1="600" y1="0" x2="600" y2="630" /><line x1="660" y1="0" x2="660" y2="630" />
+    <line x1="720" y1="0" x2="720" y2="630" /><line x1="780" y1="0" x2="780" y2="630" />
+    <line x1="840" y1="0" x2="840" y2="630" /><line x1="900" y1="0" x2="900" y2="630" />
+    <line x1="960" y1="0" x2="960" y2="630" /><line x1="1020" y1="0" x2="1020" y2="630" />
+    <line x1="1080" y1="0" x2="1080" y2="630" /><line x1="1140" y1="0" x2="1140" y2="630" />
+    <line x1="1200" y1="0" x2="1200" y2="630" />
+    <line x1="0" y1="0" x2="1200" y2="0" /><line x1="0" y1="60" x2="1200" y2="60" />
+    <line x1="0" y1="120" x2="1200" y2="120" /><line x1="0" y1="180" x2="1200" y2="180" />
+    <line x1="0" y1="240" x2="1200" y2="240" /><line x1="0" y1="300" x2="1200" y2="300" />
+    <line x1="0" y1="360" x2="1200" y2="360" /><line x1="0" y1="420" x2="1200" y2="420" />
+    <line x1="0" y1="480" x2="1200" y2="480" /><line x1="0" y1="540" x2="1200" y2="540" />
+    <line x1="0" y1="600" x2="1200" y2="600" />
+  </g>
+
+  <!-- Top accent line -->
+  <rect x="0" y="0" width="1200" height="3" fill="url(#accent)"/>
+
+  <!-- Left section: Product identity -->
+  <g transform="translate(80, 80)">
+    <!-- Token symbol badge -->
+    <rect x="0" y="0" width="64" height="28" rx="4" fill="url(#gold)" opacity="0.9"/>
+    <text x="32" y="19" text-anchor="middle" fill="#0a1628" font-size="14" font-weight="700" letter-spacing="2">SVT</text>
+
+    <!-- Product title -->
+    <text x="0" y="68" fill="#ffffff" font-size="36" font-weight="700" letter-spacing="-0.5">Steam Revenue Token</text>
+    <text x="0" y="100" fill="#94a3b8" font-size="16" font-weight="400">Tokenised Industrial Revenue-Right System</text>
+
+    <!-- Divider -->
+    <rect x="0" y="120" width="120" height="2" fill="url(#accent)" rx="1"/>
+
+    <!-- Asset reference -->
+    <text x="0" y="152" fill="#64748b" font-size="12" font-weight="500" letter-spacing="1.5">ASSET REFERENCE</text>
+    <text x="0" y="174" fill="#cbd5e1" font-size="15">Steam Network Revenue Pool — Park A</text>
+
+    <text x="0" y="210" fill="#64748b" font-size="12" font-weight="500" letter-spacing="1.5">ISSUER MODEL</text>
+    <text x="0" y="232" fill="#cbd5e1" font-size="15">SPV Issuer  ·  Fixed Supply  ·  ERC-20</text>
+
+    <text x="0" y="268" fill="#64748b" font-size="12" font-weight="500" letter-spacing="1.5">NETWORK</text>
+    <text x="0" y="290" fill="#cbd5e1" font-size="15">Ethereum Sepolia</text>
+  </g>
+
+  <!-- Right section: System architecture diagram -->
+  <g transform="translate(600, 60)">
+    <!-- Central ring: Revenue Pool -->
+    <circle cx="280" cy="200" r="72" fill="none" stroke="#3b82f6" stroke-width="2" opacity="0.3"/>
+    <circle cx="280" cy="200" r="72" fill="none" stroke="url(#accent)" stroke-width="2" stroke-dasharray="8 4" opacity="0.6">
+      <animateTransform attributeName="transform" type="rotate" from="0 280 200" to="360 280 200" dur="60s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="280" cy="200" r="48" fill="#0f2040" stroke="#3b82f6" stroke-width="1.5" opacity="0.8"/>
+    <text x="280" y="193" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" letter-spacing="1">REVENUE</text>
+    <text x="280" y="210" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" letter-spacing="1">POOL</text>
+
+    <!-- Module nodes -->
+    <!-- Primary Issuance (top-left) -->
+    <rect x="120" y="52" width="100" height="36" rx="6" fill="#0f2040" stroke="#3b82f6" stroke-width="1" opacity="0.9"/>
+    <text x="170" y="74" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="500">Issuance</text>
+    <line x1="220" y1="70" x2="248" y2="160" stroke="#3b82f6" stroke-width="1" opacity="0.3"/>
+
+    <!-- Revenue Distributor (top-right) -->
+    <rect x="340" y="52" width="100" height="36" rx="6" fill="#0f2040" stroke="#3b82f6" stroke-width="1" opacity="0.9"/>
+    <text x="390" y="74" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="500">Distribution</text>
+    <line x1="370" y1="88" x2="312" y2="160" stroke="#3b82f6" stroke-width="1" opacity="0.3"/>
+
+    <!-- Buyback Vault (bottom-left) -->
+    <rect x="108" y="310" width="100" height="36" rx="6" fill="#0f2040" stroke="#d4a853" stroke-width="1" opacity="0.9"/>
+    <text x="158" y="332" text-anchor="middle" fill="#d4a853" font-size="10" font-weight="500">Buyback</text>
+    <line x1="208" y1="310" x2="252" y2="252" stroke="#d4a853" stroke-width="1" opacity="0.3"/>
+
+    <!-- Secondary Market (bottom-right) -->
+    <rect x="348" y="310" width="100" height="36" rx="6" fill="#0f2040" stroke="#3b82f6" stroke-width="1" opacity="0.9"/>
+    <text x="398" y="332" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="500">Market</text>
+    <line x1="370" y1="310" x2="312" y2="252" stroke="#3b82f6" stroke-width="1" opacity="0.3"/>
+
+    <!-- Governance (far left) -->
+    <rect x="30" y="182" width="100" height="36" rx="6" fill="#0f2040" stroke="#475569" stroke-width="1" opacity="0.9"/>
+    <text x="80" y="204" text-anchor="middle" fill="#64748b" font-size="10" font-weight="500">Governance</text>
+    <line x1="130" y1="200" x2="208" y2="200" stroke="#475569" stroke-width="1" opacity="0.2" stroke-dasharray="4 3"/>
+
+    <!-- Signed Orders (far right) -->
+    <rect x="430" y="182" width="100" height="36" rx="6" fill="#0f2040" stroke="#3b82f6" stroke-width="1" opacity="0.9"/>
+    <text x="480" y="204" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="500">Order Book</text>
+    <line x1="430" y1="200" x2="352" y2="200" stroke="#3b82f6" stroke-width="1" opacity="0.3"/>
+
+    <!-- Flow arrows: small triangles indicating direction -->
+    <!-- Issuance -> Pool -->
+    <polygon points="248,160 244,152 252,152" fill="#3b82f6" opacity="0.5"/>
+    <!-- Pool -> Distribution -->
+    <polygon points="312,160 308,152 316,152" fill="#3b82f6" opacity="0.5"/>
+    <!-- Pool -> Buyback -->
+    <polygon points="252,252 248,244 256,244" fill="#d4a853" opacity="0.5"/>
+    <!-- Pool -> Market -->
+    <polygon points="312,252 308,244 316,244" fill="#3b82f6" opacity="0.5"/>
+  </g>
+
+  <!-- Bottom section: Key attributes bar -->
+  <g transform="translate(0, 500)">
+    <rect x="0" y="0" width="1200" height="130" fill="#0c1a30" opacity="0.7"/>
+    <rect x="0" y="0" width="1200" height="1" fill="#1e3a5f" opacity="0.5"/>
+
+    <!-- Attribute columns -->
+    <g transform="translate(80, 35)">
+      <text x="0" y="0" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.5">ECONOMIC RIGHT</text>
+      <text x="0" y="20" fill="#cbd5e1" font-size="13">Pro-Rata Revenue Claim</text>
+    </g>
+    <g transform="translate(310, 35)">
+      <text x="0" y="0" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.5">SUPPLY MODEL</text>
+      <text x="0" y="20" fill="#cbd5e1" font-size="13">Fixed Supply + Treasury Release</text>
+    </g>
+    <g transform="translate(570, 35)">
+      <text x="0" y="0" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.5">SETTLEMENT</text>
+      <text x="0" y="20" fill="#cbd5e1" font-size="13">Stablecoin Distribution</text>
+    </g>
+    <g transform="translate(800, 35)">
+      <text x="0" y="0" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.5">GOVERNANCE</text>
+      <text x="0" y="20" fill="#cbd5e1" font-size="13">CoreTimelock + RoleManager</text>
+    </g>
+    <g transform="translate(1030, 35)">
+      <text x="0" y="0" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.5">STANDARD</text>
+      <text x="0" y="20" fill="#cbd5e1" font-size="13">ERC-20</text>
+    </g>
+  </g>
+
+  <!-- Bottom accent line -->
+  <rect x="0" y="627" width="1200" height="3" fill="url(#accent)"/>
+</svg>

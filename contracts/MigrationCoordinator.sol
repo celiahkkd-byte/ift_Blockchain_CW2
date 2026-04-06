@@ -15,6 +15,8 @@ import {
     ISecondaryTradingVenueMigrationState
 } from "./interfaces/IMigrationControl.sol";
 
+/// @title Migration Coordinator
+/// @notice Coordinates successor activation, cut-off signalling, and ingress-freeze policy across replaceable protocol modules.
 contract MigrationCoordinator is Owned {
     bytes32 public constant MODULE_TOKEN = keccak256("TOKEN");
     bytes32 public constant MODULE_PRIMARY_ISSUANCE = keccak256("PRIMARY_ISSUANCE");
@@ -76,8 +78,14 @@ contract MigrationCoordinator is Owned {
         string completionURI
     );
 
+    /// @notice Deploys the migration coordinator.
+    /// @param initialOwner Owner with authority over module registration and migration policy.
     constructor(address initialOwner) Owned(initialOwner) {}
 
+    /// @notice Registers a module and optionally marks it as the active implementation for its type.
+    /// @param moduleType Module-type identifier.
+    /// @param module Module address to register.
+    /// @param setActive True to set the module as the active module for its type.
     function registerModule(bytes32 moduleType, address module, bool setActive) external onlyOwner {
         require(module != address(0), "module=0");
 
@@ -92,12 +100,20 @@ contract MigrationCoordinator is Owned {
         }
     }
 
+    /// @notice Updates the active module for a given module type.
+    /// @param moduleType Module-type identifier.
+    /// @param module Registered module to set active.
     function setActiveModule(bytes32 moduleType, address module) external onlyOwner {
         require(_moduleRecords[module].registered, "module not registered");
         require(_moduleRecords[module].moduleType == moduleType, "module type mismatch");
         _setActiveModule(moduleType, module);
     }
 
+    /// @notice Marks a module as deprecated and records its successor and cut-off details.
+    /// @param module Legacy module being deprecated.
+    /// @param successor Successor module, or zero address if not yet assigned.
+    /// @param cutOffTime Timestamp after which the legacy module should be treated as cut off.
+    /// @param migrationURI URI to the migration notice or plan.
     function deprecateModule(address module, address successor, uint256 cutOffTime, string calldata migrationURI)
         external
         onlyOwner
@@ -174,6 +190,9 @@ contract MigrationCoordinator is Owned {
         return (migrationFinalized[legacyModule], _migrationCompletionUris[legacyModule]);
     }
 
+    /// @notice Returns the interpreted lifecycle state for a module address.
+    /// @param module Module address to inspect.
+    /// @return Lifecycle state of the module inside migration coordination.
     function moduleLifecycleState(address module) public view returns (ModuleLifecycleState) {
         ModuleRecord storage record = _moduleRecords[module];
         if (!record.registered) {
@@ -225,6 +244,8 @@ contract MigrationCoordinator is Owned {
         completionURI = _migrationCompletionUris[module];
     }
 
+    /// @notice Returns the operational routing posture for a module under the current migration state.
+    /// @param module Module address to inspect.
     function moduleOperationPolicy(address module)
         external
         view
@@ -292,6 +313,9 @@ contract MigrationCoordinator is Owned {
         emit MatchingEngineMigrationStatusUpdated(module, closed);
     }
 
+    /// @notice Finalises a legacy module migration after successor activation and ingress closure.
+    /// @param legacyModule Deprecated module being finalized.
+    /// @param completionURI URI to the migration completion or reconciliation artifact.
     function finalizeMigration(address legacyModule, string calldata completionURI) external onlyOwner {
         ModuleRecord storage record = _moduleRecords[legacyModule];
         require(record.registered, "module not registered");

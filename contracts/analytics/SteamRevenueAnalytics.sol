@@ -6,6 +6,8 @@ import {PrimaryIssuancePool} from "../PrimaryIssuancePool.sol";
 import {RevenueDistributor} from "../RevenueDistributor.sol";
 import {SteamRevenueToken} from "../SteamRevenueToken.sol";
 
+/// @title Steam Revenue Analytics
+/// @notice Read-only inspection helper for inventory, reserves, policy, and lifecycle-adjacent state.
 contract SteamRevenueAnalytics {
     uint256 public constant BPS_SCALE = 10_000;
 
@@ -14,6 +16,11 @@ contract SteamRevenueAnalytics {
     RevenueDistributor private immutable REVENUE_DISTRIBUTOR;
     BuybackVault private immutable BUYBACK_VAULT;
 
+    /// @notice Deploys the analytics helper against an existing product stack.
+    /// @param tokenAddress Product token address.
+    /// @param primarySalePoolAddress Primary issuance pool address.
+    /// @param revenueDistributorAddress Revenue distributor address.
+    /// @param buybackVaultAddress Buyback vault address.
     constructor(
         address tokenAddress,
         address primarySalePoolAddress,
@@ -107,6 +114,7 @@ contract SteamRevenueAnalytics {
         return _coverageBps(BUYBACK_VAULT.settlementTokenBalance(), BUYBACK_VAULT.buybackReserveBalance());
     }
 
+    /// @notice Returns the current token inventory breakdown.
     function inventoryState()
         external
         view
@@ -127,6 +135,7 @@ contract SteamRevenueAnalytics {
         circulatingSupply_ = circulatingSupply();
     }
 
+    /// @notice Returns the current ordinary revenue accounting state.
     function revenueState()
         external
         view
@@ -151,6 +160,7 @@ contract SteamRevenueAnalytics {
         claimLiquidityShortfall_ = claimLiquidityShortfall();
     }
 
+    /// @notice Returns the current buyback reserve and window state.
     function buybackState()
         external
         view
@@ -175,6 +185,7 @@ contract SteamRevenueAnalytics {
         buybackReserveShortfall_ = buybackReserveShortfall();
     }
 
+    /// @notice Returns the currently published disclosure URIs and revenue-policy state.
     function policyState()
         external
         view
@@ -195,6 +206,7 @@ contract SteamRevenueAnalytics {
         revenueOperator_ = REVENUE_DISTRIBUTOR.revenueOperator();
     }
 
+    /// @notice Returns primary-sale configuration and throughput state.
     function poolState()
         external
         view
@@ -215,6 +227,7 @@ contract SteamRevenueAnalytics {
         remainingInventory_ = PRIMARY_SALE_POOL.remainingInventory();
     }
 
+    /// @notice Returns pause flags, distribution counters, treasury pointers, and settlement-token addresses.
     function operationalState()
         external
         view
@@ -241,6 +254,7 @@ contract SteamRevenueAnalytics {
         settlementTokenForBuyback_ = address(BUYBACK_VAULT.settlementToken());
     }
 
+    /// @notice Returns the currently assigned operational and guardian roles across the core modules.
     function governanceState()
         external
         view
@@ -273,6 +287,7 @@ contract SteamRevenueAnalytics {
         buybackGuardian_ = BUYBACK_VAULT.emergencyGuardian();
     }
 
+    /// @notice Returns the configured unsupported-token recovery delays across the core modules.
     function recoveryPolicyState()
         external
         view
@@ -289,6 +304,7 @@ contract SteamRevenueAnalytics {
         buybackRecoveryDelay_ = BUYBACK_VAULT.recoveryDelay();
     }
 
+    /// @notice Returns the active governance-delay values across the core governed modules.
     function governanceDelayState()
         external
         view

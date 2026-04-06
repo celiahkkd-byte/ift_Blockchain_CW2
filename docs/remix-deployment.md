@@ -9,6 +9,10 @@ submission evidence.
 For coursework purposes, the deployer should be described consistently as the
 `SPV issuer`.
 
+For clean attachment to already deployed contracts in Remix, use the dedicated
+interface-only files in `contracts/remix/` together with
+[docs/remix-interface-layer.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/remix-interface-layer.md).
+
 ## 1. Illustrative Parameters
 
 - Settlement token decimals: `6`

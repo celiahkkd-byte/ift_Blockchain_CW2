@@ -6,6 +6,9 @@ import {Owned} from "./utils/Owned.sol";
 import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
 
+/// @title Settlement Router
+/// @notice Non-custodial settlement router for matched signed-order trades.
+/// @dev The router only moves tokens during matching-engine execution and rejects balance-delta mismatches.
 contract SettlementRouter is Owned, ReentrancyGuard {
     using SafeTransferLib for IERC20;
 
@@ -42,14 +45,22 @@ contract SettlementRouter is Owned, ReentrancyGuard {
         _;
     }
 
+    /// @notice Deploys the settlement router.
+    /// @param initialOwner Owner with authority over the matching-engine binding.
     constructor(address initialOwner) Owned(initialOwner) {}
 
+    /// @notice Sets the matching engine allowed to route settlements through this contract.
+    /// @param newMatchingEngine Matching engine contract, or zero address to clear it.
     function setMatchingEngine(address newMatchingEngine) external onlyOwner {
         require(newMatchingEngine == address(0) || newMatchingEngine.code.length > 0, "engine not contract");
         emit MatchingEngineUpdated(matchingEngine, newMatchingEngine);
         matchingEngine = newMatchingEngine;
     }
 
+    /// @notice Settles a matched trade by moving product tokens, seller proceeds, and fees.
+    /// @param instruction Full settlement instruction prepared by the matching engine.
+    /// @return sellerNetProceeds Settlement-token amount delivered to the seller side.
+    /// @return buyerTotalOutflow Total settlement-token amount charged to the buyer side.
     function settleMatchedOrder(SettlementInstruction calldata instruction)
         external
         onlyMatchingEngine

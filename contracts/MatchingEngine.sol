@@ -13,6 +13,9 @@ import {ReentrancyGuard} from "./utils/ReentrancyGuard.sol";
 import {SystemRoles} from "./utils/SystemRoles.sol";
 import {MarketTypes} from "./utils/MarketTypes.sol";
 
+/// @title Matching Engine
+/// @notice Executes signed maker-taker trades for the non-custodial SVT market stack.
+/// @dev Order validation lives in `SignedOrderBook` and settlement transfer logic lives in `SettlementRouter`.
 contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationControl {
     uint256 public constant BPS_SCALE = 10_000;
 
@@ -66,6 +69,12 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         address settlementRecipient
     );
 
+    /// @notice Deploys the matching engine for a specific signed-order market stack.
+    /// @param initialOwner Owner with authority over market policy and lifecycle wiring.
+    /// @param orderBookAddress Signed-order registry used for order validation and fill tracking.
+    /// @param settlementRouterAddress Settlement router used to move product and settlement tokens.
+    /// @param riskControlsAddress Market-risk policy module used at execution time.
+    /// @param initialFeeRecipient Recipient of maker and taker fees.
     constructor(
         address initialOwner,
         address orderBookAddress,
@@ -116,6 +125,9 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         feeRecipient = newFeeRecipient;
     }
 
+    /// @notice Updates the maker and taker fee model within the risk-control ceiling.
+    /// @param newMakerFeeBps Maker fee in basis points.
+    /// @param newTakerFeeBps Taker fee in basis points.
     function setFeeModel(uint256 newMakerFeeBps, uint256 newTakerFeeBps) external {
         require(
             msg.sender == owner || msg.sender == marketAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
@@ -129,6 +141,8 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         takerFeeBps = newTakerFeeBps;
     }
 
+    /// @notice Opens or closes the signed-order market in response to operational or lifecycle needs.
+    /// @param closed True to close the market, false to reopen it when permitted.
     function setMarketClosed(bool closed) external {
         if (closed) {
             require(
@@ -162,6 +176,12 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         emit MarketStatusUpdated(closed);
     }
 
+    /// @notice Quotes settlement notional and fee amounts for a prospective execution.
+    /// @param order Maker order to quote against.
+    /// @param tokenAmount Token amount to execute.
+    /// @return grossSettlementAmount Settlement notional before fees.
+    /// @return makerFeeAmount Fee charged to the maker side.
+    /// @return takerFeeAmount Fee charged to the taker side.
     function quoteExecution(MarketTypes.MakerOrder calldata order, uint256 tokenAmount)
         external
         view
@@ -172,6 +192,16 @@ contract MatchingEngine is Owned, ReentrancyGuard, IMatchingEngineMigrationContr
         takerFeeAmount = (grossSettlementAmount * takerFeeBps) / BPS_SCALE;
     }
 
+    /// @notice Executes a maker-taker trade through the order book and settlement router.
+    /// @param order Maker order being executed.
+    /// @param signature Maker signature over the order.
+    /// @param tokenAmount Token amount to trade.
+    /// @param takerLimitPrice Taker-side protection price.
+    /// @param productRecipient Recipient of the purchased product tokens.
+    /// @param settlementRecipient Recipient of settlement proceeds when the taker is selling.
+    /// @return orderHash Hash of the matched order.
+    /// @return grossSettlementAmount Settlement notional before fees.
+    /// @return buyerTotalOutflow Total settlement-token outflow charged to the buyer.
     function executeOrder(
         MarketTypes.MakerOrder calldata order,
         bytes calldata signature,

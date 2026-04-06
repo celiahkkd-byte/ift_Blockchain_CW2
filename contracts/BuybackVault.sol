@@ -13,6 +13,9 @@ import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedGovernance} from "./utils/TimelockedGovernance.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
+/// @title Buyback Vault
+/// @notice Optional reserve-backed redemption module for SVT holders.
+/// @dev Buyback liquidity is intentionally kept separate from ordinary revenue-claim liquidity.
 contract BuybackVault is
     Owned,
     ReentrancyGuard,
@@ -77,6 +80,11 @@ contract BuybackVault is
     event TokensRedeemed(address indexed account, uint256 tokenAmount, uint256 payoutAmount);
     event BuybackReserveWithdrawalQueued(address indexed recipient, uint256 amount, uint256 executeAfter);
     event BuybackReserveWithdrawalCancelled(address indexed recipient, uint256 amount);
+
+    /// @notice Deploys the buyback vault for an existing product token and settlement asset pair.
+    /// @param initialOwner Owner with authority over buyback policy and reserve management.
+    /// @param tokenAddress Product token redeemable through the vault.
+    /// @param settlementTokenAddress Settlement token paid out for redemptions.
     constructor(address initialOwner, address tokenAddress, address settlementTokenAddress) Owned(initialOwner) {
         require(tokenAddress != address(0), "token=0");
         require(settlementTokenAddress != address(0), "settlement=0");
@@ -87,14 +95,20 @@ contract BuybackVault is
         _initializeGovernanceDelay(DEFAULT_GOVERNANCE_DELAY);
     }
 
+    /// @notice Returns the product token redeemable through the vault.
+    /// @return The SVT token instance.
     function productToken() public view returns (SteamRevenueToken) {
         return TOKEN;
     }
 
+    /// @notice Returns the settlement token used for payouts and reserve accounting.
+    /// @return The settlement token instance.
     function settlementToken() public view returns (IERC20) {
         return SETTLEMENT_TOKEN;
     }
 
+    /// @notice Returns the actual settlement-token balance held by the vault.
+    /// @return Current settlement-token balance.
     function settlementTokenBalance() public view returns (uint256) {
         return SETTLEMENT_TOKEN.balanceOf(address(this));
     }
@@ -136,6 +150,7 @@ contract BuybackVault is
         _setGovernanceDelay(newDelay);
     }
 
+    /// @notice Pauses reserve funding and redemption actions during an incident.
     function pause() external {
         require(
             msg.sender == owner || msg.sender == emergencyGuardian
@@ -147,12 +162,15 @@ contract BuybackVault is
         emit Paused(msg.sender);
     }
 
+    /// @notice Restores buyback operations after a pause.
     function unpause() external onlyOwner {
         require(paused, "not paused");
         paused = false;
         emit Unpaused(msg.sender);
     }
 
+    /// @notice Queues a new price for reserve-backed redemption.
+    /// @param newPricePerToken Settlement-token price per whole SVT unit.
     function setBuybackPricePerToken(uint256 newPricePerToken) external {
         require(
             msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
@@ -177,6 +195,8 @@ contract BuybackVault is
         emit BuybackPriceUpdated(previousPricePerToken, newPricePerToken);
     }
 
+    /// @notice Enables or disables reserve-backed redemption.
+    /// @param active True when holders should be allowed to redeem subject to window and reserve checks.
     function setBuybackActive(bool active) external {
         require(
             msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
@@ -186,6 +206,9 @@ contract BuybackVault is
         emit BuybackStatusUpdated(active);
     }
 
+    /// @notice Queues a new buyback window behind the governance delay.
+    /// @param newWindowStart Opening timestamp of the redemption window.
+    /// @param newWindowEnd Closing timestamp of the redemption window.
     function setBuybackWindow(uint256 newWindowStart, uint256 newWindowEnd) external {
         require(
             msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
@@ -214,6 +237,8 @@ contract BuybackVault is
         emit BuybackWindowUpdated(previousWindowStart, previousWindowEnd, newWindowStart, newWindowEnd);
     }
 
+    /// @notice Queues a new minimum notice period required before a buyback window can open.
+    /// @param newNoticePeriod Minimum notice period in seconds.
     function setMinimumBuybackNoticePeriod(uint256 newNoticePeriod) external {
         require(
             msg.sender == owner || msg.sender == buybackAdmin || _hasRole(SystemRoles.BUYBACK_ADMIN_ROLE, msg.sender),
@@ -237,6 +262,8 @@ contract BuybackVault is
         emit MinimumBuybackNoticePeriodUpdated(previousNoticePeriod, newNoticePeriod);
     }
 
+    /// @notice Funds the buyback reserve with settlement tokens.
+    /// @param amount Settlement-token amount to add to the reserve ledger.
     function fundBuybackReserve(uint256 amount) external nonReentrant {
         require(_protocolState() < 2, "protocol restricted");
         require(
@@ -254,6 +281,9 @@ contract BuybackVault is
         emit BuybackReserveFunded(msg.sender, amount);
     }
 
+    /// @notice Queues a reserve withdrawal behind the governance delay.
+    /// @param recipient Recipient of the reserve withdrawal.
+    /// @param amount Reserve amount to withdraw.
     function withdrawBuybackReserve(address recipient, uint256 amount) external nonReentrant {
         require(_protocolState() == 0, "protocol restricted");
         require(
@@ -285,6 +315,7 @@ contract BuybackVault is
         emit BuybackReserveWithdrawalCancelled(recipient, amount);
     }
 
+    /// @notice Executes a queued reserve withdrawal once the governance delay has elapsed.
     function executeBuybackReserveWithdrawal() external nonReentrant {
         require(_protocolState() == 0, "protocol restricted");
         require(
@@ -305,11 +336,16 @@ contract BuybackVault is
         emit BuybackReserveWithdrawn(recipient, amount);
     }
 
+    /// @notice Quotes the settlement-token payout for redeeming a token amount.
+    /// @param tokenAmount Token amount to redeem.
+    /// @return payoutAmount Settlement-token payout at the current buyback price.
     function quoteBuyback(uint256 tokenAmount) public view returns (uint256 payoutAmount) {
         require(buybackPricePerToken > 0, "price=0");
         return (tokenAmount * buybackPricePerToken) / _tokenUnit();
     }
 
+    /// @notice Reports whether the current block timestamp is inside the active buyback window.
+    /// @return True when redemption is currently allowed by window timing.
     function isBuybackWindowOpen() public view returns (bool) {
         if (buybackWindowStart == 0 && buybackWindowEnd == 0) {
             return true;
@@ -318,6 +354,9 @@ contract BuybackVault is
         return block.timestamp >= buybackWindowStart && block.timestamp <= buybackWindowEnd;
     }
 
+    /// @notice Burns SVT from the caller and pays settlement tokens from the reserve.
+    /// @param tokenAmount Token amount to redeem into settlement-token payout.
+    /// @return payoutAmount Settlement-token amount transferred to the caller.
     function redeemToBuyback(uint256 tokenAmount) external nonReentrant returns (uint256 payoutAmount) {
         require(_protocolState() == 0, "protocol restricted");
         require(!paused, "vault paused");

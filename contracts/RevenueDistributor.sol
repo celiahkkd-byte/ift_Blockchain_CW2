@@ -15,6 +15,10 @@ import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedGovernance} from "./utils/TimelockedGovernance.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
+/// @title Revenue Distributor
+/// @notice Revenue, reporting, claim, and liquidation accounting module for the SVT product lifecycle.
+/// @dev Treasury inventory, sale-pool inventory, and optionally excluded venue inventory do not
+/// participate in holder claims.
 contract RevenueDistributor is
     Owned,
     ReentrancyGuard,
@@ -229,6 +233,13 @@ contract RevenueDistributor is
         _;
     }
 
+    /// @notice Deploys the revenue distribution layer for an existing SVT product stack.
+    /// @param initialOwner Owner with authority over distributor policy and delayed admin actions.
+    /// @param tokenAddress SVT token contract whose balances define holder participation.
+    /// @param primarySalePoolAddress Sale pool whose unsold inventory is excluded from claims.
+    /// @param settlementTokenAddress Settlement token used for deposits and payouts.
+    /// @param initialRevenueOperator Operator allowed to file reports and make deposits.
+    /// @param initialResidualRevenueRecipient Recipient of the non-holder portion of gross revenue.
     constructor(
         address initialOwner,
         address tokenAddress,
@@ -254,18 +265,25 @@ contract RevenueDistributor is
         _initializeGovernanceDelay(DEFAULT_GOVERNANCE_DELAY);
     }
 
+    /// @notice Returns the bound SVT token contract.
+    /// @return The live product token instance.
     function productToken() public view returns (SteamRevenueToken) {
         return TOKEN;
     }
 
+    /// @notice Returns the primary-sale pool whose inventory is excluded from claims.
+    /// @return The primary issuance pool instance.
     function primarySalePool() public view returns (PrimaryIssuancePool) {
         return PRIMARY_SALE_POOL;
     }
 
+    /// @notice Returns the settlement token used for revenue deposits and holder payouts.
+    /// @return The live settlement token instance.
     function settlementToken() public view returns (IERC20) {
         return SETTLEMENT_TOKEN;
     }
 
+    /// @notice Pauses claim-facing distributor actions during an incident.
     function pause() external {
         require(
             msg.sender == owner || msg.sender == emergencyGuardian
@@ -277,17 +295,21 @@ contract RevenueDistributor is
         emit Paused(msg.sender);
     }
 
+    /// @notice Restores distributor operations after a pause.
     function unpause() external onlyOwner {
         require(paused, "not paused");
         paused = false;
         emit Unpaused(msg.sender);
     }
 
+    /// @notice Accepts token binding after the token contract has proposed this distributor.
     function acceptTokenBinding() external onlyOwner {
         require(TOKEN.pendingRevenueDistributor() == address(this), "not pending");
         TOKEN.acceptRevenueDistributor();
     }
 
+    /// @notice Reports whether ordinary live distribution activity has already started.
+    /// @return True when deposits or claims have already occurred.
     function isLiveOperationStarted() external view returns (bool) {
         return _distributionHistory.length > 0 || totalRevenueDeposited > 0 || totalRevenueClaimed > 0;
     }
@@ -329,6 +351,12 @@ contract RevenueDistributor is
         emergencyGuardian = newGuardian;
     }
 
+    /// @notice Schedules a formal reporting and deposit obligation for a revenue period.
+    /// @param periodLabel Canonical label identifying the reporting period.
+    /// @param dueAt Deadline timestamp for the obligation.
+    /// @param minimumDepositAmount Minimum expected deposit for the period.
+    /// @param transferComplianceRequired Whether transfer-compliance attestation is required.
+    /// @param venueComplianceRequired Whether venue-compliance attestation is required.
     function schedulePeriodObligation(
         string calldata periodLabel,
         uint256 dueAt,
@@ -362,6 +390,13 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Files the report metadata and compliance attestations for a scheduled period.
+    /// @param periodLabel Canonical label of the period being reported.
+    /// @param reportUri_ URI to the period report or disclosure artifact.
+    /// @param reportHash Hash of the report artifact.
+    /// @param reportHashAlgorithm Algorithm used to produce `reportHash`.
+    /// @param transferComplianceAttested True when transfer-compliance obligations were satisfied.
+    /// @param venueComplianceAttested True when venue-compliance obligations were satisfied.
     function filePeriodReport(
         string calldata periodLabel,
         string calldata reportUri_,
@@ -403,6 +438,8 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Updates the operator authorised to make revenue deposits and file reports.
+    /// @param newOperator Replacement revenue operator address.
     function setRevenueOperator(address newOperator) external {
         require(
             msg.sender == owner || msg.sender == distributionAdmin
@@ -413,6 +450,9 @@ contract RevenueDistributor is
         revenueOperator = newOperator;
     }
 
+    /// @notice Marks or unmarks a venue address as excluded from claimable holder supply.
+    /// @param venue Venue address to include or exclude from holder claims.
+    /// @param excluded True to exclude the venue inventory from claimable supply.
     function setSecondaryMarketVenueExcluded(address venue, bool excluded) external {
         require(
             msg.sender == owner || msg.sender == venueRegistryAdmin
@@ -498,6 +538,8 @@ contract RevenueDistributor is
         emit MigrationFreezeUpdated(freezeDeposits, freezeClaims);
     }
 
+    /// @notice Computes the supply eligible to participate in holder claims.
+    /// @return Eligible circulating supply after inventory exclusions.
     function claimableSupply() public view returns (uint256) {
         uint256 totalSupply_ = TOKEN.totalSupply();
         uint256 excludedInventory =
@@ -510,6 +552,9 @@ contract RevenueDistributor is
         return totalSupply_ - excludedInventory;
     }
 
+    /// @notice Returns the ordinary revenue currently withdrawable by an account.
+    /// @param account Account whose claimable revenue is being queried.
+    /// @return Withdrawable ordinary revenue for `account`.
     function withdrawableRevenueOf(address account) public view returns (uint256) {
         uint256 accumulative = accumulativeRevenueOf(account);
         uint256 alreadyWithdrawn = withdrawnRevenue[account];
@@ -521,6 +566,9 @@ contract RevenueDistributor is
         return accumulative - alreadyWithdrawn;
     }
 
+    /// @notice Returns the cumulative ordinary revenue allocated to an account.
+    /// @param account Account whose lifetime revenue allocation is being queried.
+    /// @return Total ordinary revenue attributed to `account`.
     function accumulativeRevenueOf(address account) public view returns (uint256) {
         if (_isExcludedHolder(account)) {
             return 0;
@@ -589,6 +637,10 @@ contract RevenueDistributor is
         }
     }
 
+    /// @notice Returns the stored obligation record and current default status for a period.
+    /// @param periodLabel Canonical period label to inspect.
+    /// @return obligation Stored obligation record for the period.
+    /// @return inDefault True when the period is currently in default.
     function periodObligationState(string calldata periodLabel)
         external
         view
@@ -607,6 +659,12 @@ contract RevenueDistributor is
         return settlementTokenBalance();
     }
 
+    /// @notice Deposits revenue directly to holders without a residual split.
+    /// @param amount Settlement-token amount to distribute to holders.
+    /// @param periodLabel Canonical period label for the deposit.
+    /// @param distributionMemo Human-readable memo describing the distribution.
+    /// @param reportUri_ URI to the associated report artifact.
+    /// @param reportHash Hash of the associated report artifact.
     function depositRevenue(
         uint256 amount,
         string calldata periodLabel,
@@ -622,6 +680,13 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Deposits revenue directly to holders while explicitly declaring the hash algorithm.
+    /// @param amount Settlement-token amount to distribute to holders.
+    /// @param periodLabel Canonical period label for the deposit.
+    /// @param distributionMemo Human-readable memo describing the distribution.
+    /// @param reportUri_ URI to the associated report artifact.
+    /// @param reportHash Hash of the associated report artifact.
+    /// @param reportHashAlgorithm Algorithm used to produce `reportHash`.
     function depositRevenueWithHashAlgorithm(
         uint256 amount,
         string calldata periodLabel,
@@ -678,6 +743,14 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Deposits gross revenue and splits it between holders and the residual recipient.
+    /// @param grossAmount Total settlement-token amount entering the distributor.
+    /// @param periodLabel Canonical period label for the deposit.
+    /// @param distributionMemo Human-readable memo describing the distribution.
+    /// @param reportUri_ URI to the associated report artifact.
+    /// @param reportHash Hash of the associated report artifact.
+    /// @return holderAmount Amount allocated to claimable holders.
+    /// @return residualAmount Amount routed to the residual recipient.
     function depositGrossRevenue(
         uint256 grossAmount,
         string calldata periodLabel,
@@ -698,6 +771,15 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Deposits gross revenue while explicitly declaring the report-hash algorithm.
+    /// @param grossAmount Total settlement-token amount entering the distributor.
+    /// @param periodLabel Canonical period label for the deposit.
+    /// @param distributionMemo Human-readable memo describing the distribution.
+    /// @param reportUri_ URI to the associated report artifact.
+    /// @param reportHash Hash of the associated report artifact.
+    /// @param reportHashAlgorithm Algorithm used to produce `reportHash`.
+    /// @return holderAmount Amount allocated to claimable holders.
+    /// @return residualAmount Amount routed to the residual recipient.
     function depositGrossRevenueWithHashAlgorithm(
         uint256 grossAmount,
         string calldata periodLabel,
@@ -779,12 +861,17 @@ contract RevenueDistributor is
         residualAmount = context.residualAmount;
     }
 
+    /// @notice Claims ordinary revenue for the caller.
+    /// @return claimedAmount Settlement-token amount transferred to the caller.
     function claimRevenue() external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
         require(!protocolClosed, "protocol closed");
         require(!claimsFrozenForMigration, "claims frozen");
         claimedAmount = _claimRevenueFor(msg.sender, msg.sender);
     }
 
+    /// @notice Claims ordinary revenue for another account while paying that account directly.
+    /// @param account Beneficiary account whose accrued revenue will be claimed.
+    /// @return claimedAmount Settlement-token amount transferred to `account`.
     function claimRevenueFor(address account) external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
         require(!protocolClosed, "protocol closed");
         require(!claimsFrozenForMigration, "claims frozen");
@@ -792,6 +879,7 @@ contract RevenueDistributor is
         claimedAmount = _claimRevenueFor(msg.sender, account);
     }
 
+    /// @notice Switches the distributor into liquidation accounting mode.
     function activateLiquidation() external {
         require(msg.sender == owner || msg.sender == lifecycleController, "owner/controller only");
         require(!protocolClosed, "protocol closed");
@@ -801,6 +889,14 @@ contract RevenueDistributor is
         emit LiquidationActivated(msg.sender, block.timestamp);
     }
 
+    /// @notice Deposits liquidation proceeds and allocates the holder share for liquidation claims.
+    /// @param grossAmount Total settlement-token proceeds entering liquidation accounting.
+    /// @param periodLabel Canonical period label for the liquidation deposit.
+    /// @param distributionMemo Human-readable memo for the liquidation deposit.
+    /// @param reportUri_ URI to the liquidation report or reconciliation artifact.
+    /// @param reportHash Hash of the liquidation report or reconciliation artifact.
+    /// @return holderAmount Amount allocated to liquidation claimants.
+    /// @return residualAmount Amount routed to the residual recipient, including rounding dust.
     function depositLiquidationProceeds(
         uint256 grossAmount,
         string calldata periodLabel,
@@ -860,12 +956,17 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Claims liquidation proceeds for the caller.
+    /// @return claimedAmount Settlement-token amount transferred to the caller.
     function claimLiquidationRevenue() external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
         require(liquidationActive, "liquidation inactive");
         require(!protocolClosed, "protocol closed");
         claimedAmount = _claimLiquidationRevenueFor(msg.sender, msg.sender);
     }
 
+    /// @notice Claims liquidation proceeds for another account while paying that account directly.
+    /// @param account Beneficiary account whose liquidation claim will be withdrawn.
+    /// @return claimedAmount Settlement-token amount transferred to `account`.
     function claimLiquidationRevenueFor(address account) external whenNotPaused nonReentrant returns (uint256 claimedAmount) {
         require(liquidationActive, "liquidation inactive");
         require(!protocolClosed, "protocol closed");
@@ -873,6 +974,7 @@ contract RevenueDistributor is
         claimedAmount = _claimLiquidationRevenueFor(msg.sender, account);
     }
 
+    /// @notice Closes the protocol after ordinary and liquidation claims are fully reconciled.
     function closeProtocol() external {
         require(msg.sender == owner || msg.sender == lifecycleController, "owner/controller only");
         require(liquidationActive, "liquidation inactive");
@@ -896,6 +998,14 @@ contract RevenueDistributor is
         return _processedDistributionPeriods[_distributionPeriodKey(periodLabel)];
     }
 
+    /// @notice Returns the holder-side record for a distribution index.
+    /// @param index Distribution index to inspect.
+    /// @return amount Holder amount allocated in the distribution.
+    /// @return timestamp Timestamp when the distribution was recorded.
+    /// @return periodLabel Canonical period label.
+    /// @return distributionMemo Human-readable memo attached to the distribution.
+    /// @return reportURI URI to the associated report artifact.
+    /// @return reportHash Hash of the associated report artifact.
     function distributionAt(uint256 index)
         external
         view
@@ -919,6 +1029,17 @@ contract RevenueDistributor is
         );
     }
 
+    /// @notice Returns the full gross-versus-holder breakdown for a distribution.
+    /// @param index Distribution index to inspect.
+    /// @return grossAmount Total amount reported for the distribution.
+    /// @return holderAmount Portion allocated to claimable holders.
+    /// @return residualAmount Portion allocated away from holders.
+    /// @return eligibleSupplyAtDeposit Claimable supply used when the distribution was recorded.
+    /// @return timestamp Timestamp when the distribution was recorded.
+    /// @return periodLabel Canonical period label.
+    /// @return distributionMemo Human-readable memo attached to the distribution.
+    /// @return reportURI URI to the associated report artifact.
+    /// @return reportHash Hash of the associated report artifact.
     function distributionBreakdownAt(uint256 index)
         external
         view
@@ -952,6 +1073,16 @@ contract RevenueDistributor is
         return _distributionHistory[index].reportHashAlgorithm;
     }
 
+    /// @notice Returns the snapshot metadata captured for a recorded distribution.
+    /// @param index Snapshot index to inspect.
+    /// @return distributionIndex Distribution index tied to the snapshot.
+    /// @return totalSupplyAtSnapshot Total token supply at snapshot time.
+    /// @return treasuryInventoryAtSnapshot Treasury inventory excluded at snapshot time.
+    /// @return salePoolInventoryAtSnapshot Sale-pool inventory excluded at snapshot time.
+    /// @return eligibleSupplyAtSnapshot Claimable supply used for the snapshot.
+    /// @return holderRevenueShareBpsAtSnapshot Holder share basis points active at snapshot time.
+    /// @return timestamp Snapshot timestamp.
+    /// @return periodLabel Canonical period label attached to the snapshot.
     function snapshotAt(uint256 index)
         external
         view

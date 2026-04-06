@@ -1,0 +1,31 @@
+{
+  "name": "svt-protocol-site",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "check:node": "node scripts/check-node-version.mjs",
+    "sync:assets": "node scripts/sync-site-assets.mjs",
+    "predocs:generate": "npm run check:node",
+    "docs:generate": "node scripts/generate-contract-docs.mjs",
+    "prestart": "npm run check:node",
+    "start": "node scripts/dev-server.mjs",
+    "prebuild": "npm run check:node && npm run sync:assets",
+    "build": "npm run docs:generate && docusaurus build",
+    "preserve": "npm run check:node && npm run sync:assets",
+    "serve": "docusaurus serve --dir build",
+    "swizzle": "docusaurus swizzle",
+    "clear": "docusaurus clear"
+  },
+  "engines": {
+    "node": ">=18 <23"
+  },
+  "dependencies": {
+    "@docusaurus/core": "^3.9.2",
+    "@docusaurus/preset-classic": "^3.9.2",
+    "@mdx-js/react": "^3.1.1",
+    "clsx": "^2.1.1",
+    "prism-react-renderer": "^2.4.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

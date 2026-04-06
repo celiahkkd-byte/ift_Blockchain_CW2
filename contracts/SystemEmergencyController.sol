@@ -12,6 +12,9 @@ import {MarketRiskControls} from "./MarketRiskControls.sol";
 import {SecondaryTradingVenue} from "./SecondaryTradingVenue.sol";
 import {SystemRoles} from "./utils/SystemRoles.sol";
 
+/// @title System Emergency Controller
+/// @notice Cross-module incident and lifecycle controller for the SVT protocol.
+/// @dev The controller can activate named emergency postures and drive `Normal -> Distress -> Liquidation -> Closed`.
 contract SystemEmergencyController is Owned {
     bytes32 public constant POSTURE_DISTRIBUTOR_INCIDENT = keccak256("DISTRIBUTOR_INCIDENT");
     bytes32 public constant POSTURE_BUYBACK_RESERVE_INCIDENT = keccak256("BUYBACK_RESERVE_INCIDENT");
@@ -102,6 +105,13 @@ contract SystemEmergencyController is Owned {
         _;
     }
 
+    /// @notice Deploys the emergency controller for the core SVT product stack.
+    /// @param initialOwner Owner with authority over thresholds and emergency delegation.
+    /// @param tokenAddress Product token address.
+    /// @param primarySalePoolAddress Primary issuance pool address.
+    /// @param revenueDistributorAddress Revenue distributor address.
+    /// @param buybackVaultAddress Buyback vault address.
+    /// @param secondaryTradingVenueAddress Secondary trading venue address.
     constructor(
         address initialOwner,
         address tokenAddress,
@@ -127,6 +137,8 @@ contract SystemEmergencyController is Owned {
         distressCurePeriod = 7 days;
     }
 
+    /// @notice Returns the product token controlled by this emergency layer.
+    /// @return The product token instance.
     function productToken() external view returns (SteamRevenueToken) {
         return TOKEN;
     }
@@ -158,6 +170,9 @@ contract SystemEmergencyController is Owned {
         roleManager = newRoleManager;
     }
 
+    /// @notice Updates the absolute reserve-floor obligations used by threshold evaluation.
+    /// @param newClaimReserveFloor Minimum claim-liquidity floor.
+    /// @param newBuybackReserveFloor Minimum buyback-liquidity floor.
     function setReserveObligations(uint256 newClaimReserveFloor, uint256 newBuybackReserveFloor) external onlyOwner {
         emit ReserveObligationsUpdated(
             requiredClaimReserveFloor,
@@ -169,6 +184,11 @@ contract SystemEmergencyController is Owned {
         requiredBuybackReserveFloor = newBuybackReserveFloor;
     }
 
+    /// @notice Updates coverage thresholds, reporting-default tolerance, and cure-period length.
+    /// @param newMinimumClaimReserveCoverageBps Minimum claim-reserve coverage in basis points.
+    /// @param newMinimumBuybackReserveCoverageBps Minimum buyback-reserve coverage in basis points.
+    /// @param newMaxReportingDefaults Maximum allowed reporting defaults before distress.
+    /// @param newDistressCurePeriod Seconds allowed to cure distress before liquidation becomes available.
     function setDistressThresholds(
         uint256 newMinimumClaimReserveCoverageBps,
         uint256 newMinimumBuybackReserveCoverageBps,
@@ -194,6 +214,9 @@ contract SystemEmergencyController is Owned {
         distressCurePeriod = newDistressCurePeriod;
     }
 
+    /// @notice Wires the optional signed-order market stack into emergency control.
+    /// @param newMatchingEngine Matching engine address, or zero when not used.
+    /// @param newMarketRiskControls Market-risk controls address, or zero when not used.
     function setAdvancedMarketStack(address newMatchingEngine, address newMarketRiskControls) external onlyOwner {
         require(newMatchingEngine == address(0) || newMatchingEngine.code.length > 0, "matching engine not contract");
         require(
@@ -242,6 +265,7 @@ contract SystemEmergencyController is Owned {
         signedOrderTradingHalted = riskControlsConfigured && marketRiskControls.tradingHalted();
     }
 
+    /// @notice Returns the current reserve and reporting thresholds used for distress evaluation.
     function thresholdState()
         public
         view
@@ -278,6 +302,7 @@ contract SystemEmergencyController is Owned {
             protocolState == ProtocolState.Distress && block.timestamp >= distressEnteredAt + distressCurePeriod;
     }
 
+    /// @notice Enters `Distress` when the current thresholds indicate a live breach.
     function enterDistressFromThresholds() external {
         require(protocolState == ProtocolState.Normal, "protocol not normal");
         DistressTrigger trigger = _currentThresholdTrigger();
@@ -288,6 +313,7 @@ contract SystemEmergencyController is Owned {
         _recordEmergencyPosture(POSTURE_PROTOCOL_DISTRESS);
     }
 
+    /// @notice Restores the protocol to `Normal` once the active distress trigger has been cured.
     function cureDistress() external {
         require(protocolState == ProtocolState.Distress, "protocol not distress");
         require(_currentThresholdTrigger() == DistressTrigger.None, "threshold still breached");
@@ -296,6 +322,7 @@ contract SystemEmergencyController is Owned {
         _transitionProtocolState(ProtocolState.Normal, DistressTrigger.None);
     }
 
+    /// @notice Escalates from `Distress` to `Liquidation` after an uncured breach.
     function enterLiquidationAfterCureFailure() external {
         require(protocolState == ProtocolState.Distress, "protocol not distress");
         require(block.timestamp >= distressEnteredAt + distressCurePeriod, "cure period active");
@@ -308,6 +335,7 @@ contract SystemEmergencyController is Owned {
         _recordEmergencyPosture(POSTURE_PROTOCOL_LIQUIDATION);
     }
 
+    /// @notice Closes the liquidation protocol once the distributor confirms reconciliation.
     function closeLiquidationProtocol() external {
         require(protocolState == ProtocolState.Liquidation, "protocol not liquidation");
         REVENUE_DISTRIBUTOR.closeProtocol();
@@ -316,16 +344,19 @@ contract SystemEmergencyController is Owned {
         _recordEmergencyPosture(POSTURE_PROTOCOL_CLOSED);
     }
 
+    /// @notice Activates the distributor-only incident posture.
     function activateDistributorIncidentPosture() external onlyEmergencyAuthority {
         _pauseDistributorIfNeeded();
         _recordEmergencyPosture(POSTURE_DISTRIBUTOR_INCIDENT);
     }
 
+    /// @notice Activates the buyback-reserve incident posture.
     function activateBuybackReserveIncidentPosture() external onlyEmergencyAuthority {
         _pauseBuybackVaultIfNeeded();
         _recordEmergencyPosture(POSTURE_BUYBACK_RESERVE_INCIDENT);
     }
 
+    /// @notice Activates the secondary-market incident posture across venue and signed-order paths.
     function activateSecondaryVenueIncidentPosture() external onlyEmergencyAuthority {
         _freezeSecondaryMarkets();
         _recordEmergencyPosture(POSTURE_SECONDARY_VENUE_INCIDENT);
@@ -351,6 +382,7 @@ contract SystemEmergencyController is Owned {
         _recordEmergencyPosture(POSTURE_SETTLEMENT_TOKEN_INCIDENT);
     }
 
+    /// @notice Activates the governance-compromise incident posture.
     function activateGovernanceIncidentPosture() external onlyEmergencyAuthority {
         _pauseTokenIfNeeded();
         _closePrimarySaleIfOpen();
@@ -360,6 +392,7 @@ contract SystemEmergencyController is Owned {
         _recordEmergencyPosture(POSTURE_GOVERNANCE_INCIDENT);
     }
 
+    /// @notice Activates the most restrictive emergency posture across the core product stack.
     function activateFullStop() external onlyEmergencyAuthority {
         _pauseTokenIfNeeded();
         _closePrimarySaleIfOpen();

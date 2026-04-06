@@ -5,7 +5,7 @@
 > and an obligation/distress lifecycle.
 
 <p align="center">
-  <img src="assets/svt-system-cover.svg" alt="SVT System Overview" width="800"/>
+  <img src="metadata/svt-system-cover.svg" alt="SVT System Overview" width="800"/>
 </p>
 
 ---
@@ -110,6 +110,10 @@ zsh script/validate-clean.sh
 | **Governed**       | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Timelock + multisig rollout |
 | **Remix**          | [docs/remix-deployment.md](docs/remix-deployment.md) | Classroom / MetaMask demo        |
 
+For attachment-only inspection in Remix, use the dedicated interface layer in
+`contracts/remix/`; usage and module mapping are documented in
+[docs/remix-interface-layer.md](docs/remix-interface-layer.md).
+
 ### Metadata and URI Mapping
 
 The disclosure metadata source files live in `metadata/` and are intended to be
@@ -123,7 +127,7 @@ edited in-repo, uploaded to IPFS, and then wired into `.env`:
 | `metadata/market-access.json`| `TRANSFER_VENUE_POLICY_URI`  |
 | `metadata/market-access.json`| `MARKET_POLICY_URI`          |
 
-The product image is at `assets/svt-system-cover.svg`. Upload it alongside the
+The product image is at `metadata/svt-system-cover.svg`. Upload it alongside the
 metadata and update the `image` field in `metadata/contract.json` with the
 resulting URI.
 

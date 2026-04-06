@@ -1,0 +1,79 @@
+<svg width="1600" height="980" viewBox="0 0 1600 980" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1L11 6L1 11V1Z" fill="#8C6A4C"/>
+    </marker>
+    <style>
+      .title { font: 700 28px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .small { font: 600 13px 'Avenir Next', 'Segoe UI', sans-serif; fill: #6B5645; letter-spacing: 0.08em; text-transform: uppercase; }
+      .section { font: 700 20px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .body { font: 500 14px 'Avenir Next', 'Segoe UI', sans-serif; fill: #24313B; }
+      .label { font: 700 16px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .hint { font: 600 12px 'Avenir Next', 'Segoe UI', sans-serif; fill: #5F4B3A; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" rx="28" fill="#FBF8F3"/>
+  <rect x="28" y="28" width="1544" height="924" rx="24" fill="#FFFDF9" stroke="#E7DDD0" stroke-width="2"/>
+
+  <text x="72" y="94" class="small">Lifecycle Overview</text>
+  <text x="72" y="136" class="title">The Tokenised Product Moves Through Preparation, Active Operation, Stress Handling, And End-State Paths</text>
+
+  <rect x="72" y="190" width="1456" height="154" rx="24" fill="#F8FBFF" stroke="#C2D9F2" stroke-width="2"/>
+  <text x="104" y="234" class="section">Preparation And Launch</text>
+  <rect x="104" y="264" width="280" height="50" rx="14" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="132" y="296" class="label">1. Creation and deployment</text>
+  <rect x="448" y="264" width="300" height="50" rx="14" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="474" y="296" class="label">2. Treasury inventory release</text>
+  <rect x="812" y="264" width="250" height="50" rx="14" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="850" y="296" class="label">3. Primary issuance</text>
+  <line x1="384" y1="289" x2="448" y2="289" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="748" y1="289" x2="812" y2="289" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="72" y="374" width="1456" height="198" rx="24" fill="#F4FBF6" stroke="#B8D7BF" stroke-width="2"/>
+  <text x="104" y="418" class="section">Active Product Operation</text>
+  <rect x="104" y="452" width="228" height="58" rx="14" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="136" y="488" class="label">4. Holder custody</text>
+  <rect x="386" y="452" width="276" height="58" rx="14" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="414" y="488" class="label">5. Transfer and secondary market</text>
+  <rect x="716" y="452" width="286" height="58" rx="14" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="744" y="488" class="label">6. Revenue obligations and reporting</text>
+  <rect x="1056" y="452" width="326" height="58" rx="14" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="1084" y="488" class="label">7. Revenue deposit and holder claims</text>
+  <line x1="332" y1="481" x2="386" y2="481" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="662" y1="481" x2="716" y2="481" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="1002" y1="481" x2="1056" y2="481" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="72" y="612" width="1456" height="282" rx="24" fill="#FFF8EF" stroke="#D8B186" stroke-width="2"/>
+  <text x="104" y="656" class="section">Stress, Resolution, And Closure</text>
+  <rect x="106" y="706" width="240" height="58" rx="14" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="134" y="742" class="label">11. Burn or redemption</text>
+  <rect x="456" y="706" width="262" height="58" rx="14" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="500" y="742" class="label">Thresholds monitored</text>
+  <polygon points="865,779 935,720 1005,779 935,838" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="890" y="775" class="label">Thresholds</text>
+  <text x="904" y="800" class="label">breached?</text>
+  <rect x="1108" y="694" width="202" height="58" rx="14" fill="#FFF3DA" stroke="#D8B186" stroke-width="2"/>
+  <text x="1164" y="730" class="label">8. Distress</text>
+  <rect x="1108" y="786" width="202" height="58" rx="14" fill="#FCEDEA" stroke="#D7A7A1" stroke-width="2"/>
+  <text x="1154" y="822" class="label">9. Liquidation</text>
+  <rect x="1354" y="786" width="132" height="58" rx="14" fill="#F4F2F1" stroke="#C8BDB3" stroke-width="2"/>
+  <text x="1382" y="822" class="label">10. Closed</text>
+
+  <path d="M218 510V650H218V706" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="248" y="618" width="176" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="268" y="636" class="hint">optional supply reduction</text>
+
+  <path d="M1219 510V650H718" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="904" y="618" width="184" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="924" y="636" class="hint">ongoing threshold monitoring</text>
+
+  <line x1="718" y1="735" x2="865" y2="735" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="1005" y1="742" x2="1108" y2="723" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="1028" y="714" class="hint">yes</text>
+  <text x="836" y="858" class="hint">no: remain in active operation</text>
+
+  <path d="M935 838V815H1108" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="1209" y1="752" x2="1209" y2="786" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <line x1="1310" y1="815" x2="1354" y2="815" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+</svg>

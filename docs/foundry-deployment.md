@@ -1,8 +1,9 @@
-# Foundry Supplementary Workflow
+# Foundry Deployment Workflow
 
-This guide is optional. It supports local verification and scripted deployment,
-but it is not the primary coursework demonstration path. The recommended
-submission flow remains Remix with MetaMask on Sepolia.
+This guide covers the scripted deployment path for the SVT protocol. Foundry is
+the authoritative deployment and validation toolchain. The Remix interface files
+in `contracts/remix/` are used for post-deployment inspection and demonstration,
+not for the formal deployment process itself.
 
 ## 1. Prepare Metadata
 

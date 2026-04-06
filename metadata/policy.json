@@ -11,17 +11,20 @@
   "revenue_operator_role": "Operational address permitted to deposit revenue distributions and maintain linked reporting references.",
   "distribution_policy": {
     "holder_distribution_path": "Revenue is deposited into RevenueDistributor through depositRevenue(...) or allocated from gross revenue through depositGrossRevenue(...).",
+    "gross_split_rule": "When the gross-revenue path is used, the holder allocation follows holderRevenueShareBps and any residual amount is routed to the configured residualRevenueRecipient.",
     "period_rule": "Each formal accounting period label should be used once in the on-chain distribution history.",
     "supporting_report_requirement": "Each formal distribution should include a report URI, a report hash, or both, with an explicit report-hash algorithm where applicable.",
     "snapshot_rule": "Each formal distribution should create an on-chain snapshot for auditability and operator explanation.",
-    "eligibility_rule": "Only eligible circulating investor-held SVT participates in claims; treasury inventory, sale-pool inventory, and any intentionally excluded venue inventory are outside claimable supply."
+    "eligibility_rule": "Only eligible circulating investor-held SVT participates in claims; treasury inventory, sale-pool inventory, and any intentionally excluded venue inventory are outside claimable supply.",
+    "claim_carry_rule": "Historical accrued claims remain with the pre-transfer holder, while future claims follow the current eligible holder set."
   },
   "issuer_obligation_policy": {
     "period_obligation_rule": "Each formal revenue period should be scheduled with a due date and, where appropriate, a minimum deposit requirement.",
     "report_binding_rule": "periodLabel, reportURI, reportHash, and the report-hash algorithm should remain coherent across report filing and deposit execution.",
     "compliance_attestation_rule": "Where configured, transfer-compliance and venue-compliance attestations should be supplied with the formal period report.",
     "default_detection_rule": "Missing reports or insufficient deposits after the relevant due date contribute to reporting-default detection.",
-    "coverage_rule": "The issuer or operator should maintain the configured claim-reserve and buyback-reserve support thresholds and cure any breach before the distress window expires."
+    "coverage_rule": "The issuer or operator should maintain the configured claim-reserve and buyback-reserve support thresholds and cure any breach before the distress window expires.",
+    "liquidation_reconciliation_rule": "If liquidation accounting is activated, liquidation deposits should remain evidence-backed and the protocol should not close until both ordinary and liquidation balances are reconciled."
   },
   "financing_policy": {
     "supply_rule": "SVT is designed as a fixed-supply token without an open-ended post-launch mint path.",
@@ -38,6 +41,8 @@
   },
   "market_infrastructure_policy": {
     "transfer_venue_rule": "TransferVenueRegistry manages supported venues, settlement-asset policy, and claim-exclusion state.",
+    "direct_transfer_rule": "Direct ERC-20 transfers can be left open or gated through token-level allowlist policy depending on the governed deployment posture.",
+    "primary_sale_access_rule": "PrimaryIssuancePool may enforce eligible-investor checks for both buyer and recipient when that control is enabled.",
     "custodial_venue_rule": "SecondaryTradingVenue is the conservative in-repo custodial listing venue for escrowed secondary trades.",
     "signed_order_rule": "SignedOrderBook, MatchingEngine, SettlementRouter, and MarketRiskControls form the signed-order market path for non-custodial maker-taker execution.",
     "venue_management_rule": "If a supported AMM or LP venue is used, TransferVenueRegistry may register that venue and mark it as excluded from claimable supply so venue inventory does not absorb revenue claims.",
@@ -50,7 +55,8 @@
     "notice_rule": "A buyback window should respect the configured minimum notice period before it becomes active.",
     "reserve_rule": "Redemption depends on a prefunded settlement-token reserve held in BuybackVault, not in RevenueDistributor.",
     "window_rule": "The issuer may define a buyback window to limit redemption to a specified period.",
-    "distress_rule": "Reserve restoration remains allowed in Distress, but ordinary redemptions are restricted once the lifecycle controller has moved the protocol out of Normal."
+    "distress_rule": "Reserve restoration remains allowed in Distress, but ordinary redemptions are restricted once the lifecycle controller has moved the protocol out of Normal.",
+    "migration_rule": "Buyback funding or redemption may be frozen during migration cut-over, and redemptions remain subject to lifecycle state, active window, notice rules, and reserve sufficiency."
   },
   "distress_and_liquidation_policy": {
     "state_model": [
@@ -60,15 +66,21 @@
       "Closed"
     ],
     "distress_trigger_families": [
-      "reserve coverage weakness",
+      "claim-reserve or buyback-reserve coverage weakness",
       "revenue shortfall against required claim support",
       "reporting default across scheduled periods",
       "failed cure after the configured distress window"
     ],
     "distress_effect": "Distress closes or restricts issuance and venue-led market activity while preserving reporting, corrective deposits, and holder claim functionality.",
-    "liquidation_effect": "Liquidation prohibits new issuance, restricts ordinary transfer/trading surfaces, accepts liquidation proceeds, and routes residual value through holder-side liquidation claims plus any configured residual recipient allocation.",
+    "liquidation_effect": "Liquidation prohibits new issuance, restricts ordinary transfer/trading surfaces, accepts liquidation proceeds into dedicated liquidation accounting, and routes residual value through holder-side liquidation claims plus any configured residual recipient allocation.",
     "closure_rule": "Closed is only intended after the remaining ordinary and liquidation claim balances have been reconciled.",
+    "claim_reconciliation_rule": "Protocol closure should only occur once unclaimed ordinary revenue and unclaimed liquidation revenue have both reached zero.",
     "burn_rule": "The protocol does not require a mandatory liquidation burn path; liquidation is settled through explicit proceeds funding, claim accounting, and closure logic."
+  },
+  "migration_policy": {
+    "freeze_rule": "MigrationCoordinator may freeze new deposits or claims in legacy distribution modules, freeze buyback funding or redemption, and lock sale or market ingress in legacy issuance and market modules during successor cut-over.",
+    "successor_rule": "Successor modules, cut-off timing, and migration notices should be published before legacy ingress is reopened elsewhere.",
+    "completion_rule": "Migration finalisation should record a completion or reconciliation URI after successor activation, cut-off, and balance reconciliation."
   },
   "metadata_publication_policy": {
     "authoritative_source_rule": "metadata/contract.json, metadata/asset.json, metadata/policy.json, and metadata/market-access.json are the project-owned source files that should be edited before upload.",
@@ -79,7 +91,8 @@
       "TRANSFER_VENUE_POLICY_URI": "metadata/market-access.json",
       "MARKET_POLICY_URI": "metadata/market-access.json"
     },
-    "publication_rule": "Operators should upload the edited JSON files to IPFS or equivalent content-addressed storage and then paste the resulting URIs into deployment configuration."
+    "publication_rule": "Operators should upload the edited JSON files to IPFS or equivalent content-addressed storage and then paste the resulting URIs into deployment configuration.",
+    "refresh_rule": "Whenever deployment enables stricter transfer gating, revised holder-share economics, new market-access posture, or updated migration controls, the published disclosure package should be refreshed before release."
   },
   "disclaimer": "This policy metadata is intended to be the authoritative in-project disclosure source for deployment and operator use. The current lifecycle upgrade should be deployed as a new system rather than treated as an in-place patch to an earlier Sepolia rollout. This metadata does not by itself create legal rights beyond the product design and off-chain documentation."
 }
