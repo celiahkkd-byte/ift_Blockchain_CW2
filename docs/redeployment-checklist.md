@@ -19,6 +19,12 @@ completed. Prefer a fresh rerun over patching a half-failed deployment.
    - `TOKEN_INITIAL_SUPPLY`
    - `SALE_INVENTORY`
    - `TOKEN_PRICE`
+   - `REQUIRED_CLAIM_RESERVE_FLOOR`
+   - `REQUIRED_BUYBACK_RESERVE_FLOOR`
+   - `MIN_CLAIM_RESERVE_COVERAGE_BPS`
+   - `MIN_BUYBACK_RESERVE_COVERAGE_BPS`
+   - `MAX_REPORTING_DEFAULTS`
+   - `DISTRESS_CURE_PERIOD`
 4. Keep finalized metadata and IPFS URIs unchanged unless you intentionally
    revise the disclosure package:
    - `CONTRACT_URI`

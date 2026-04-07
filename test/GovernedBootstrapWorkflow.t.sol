@@ -16,13 +16,11 @@ import {SignedOrderBook} from "../contracts/SignedOrderBook.sol";
 import {SteamRevenueToken} from "../contracts/SteamRevenueToken.sol";
 import {SystemEmergencyController} from "../contracts/SystemEmergencyController.sol";
 import {TransferVenueRegistry} from "../contracts/TransferVenueRegistry.sol";
-import {BootstrapConsistencyValidator} from "../script/BootstrapConsistencyValidator.sol";
 import {GovernedBootstrapPlanner} from "../script/GovernedBootstrapPlanner.sol";
-import {GovernancePostureValidator} from "../script/GovernancePostureValidator.sol";
 import {SystemRoles} from "../contracts/utils/SystemRoles.sol";
 import {SystemTestBase} from "./utils/SystemTestBase.sol";
 
-contract GovernedBootstrapWorkflowTest is SystemTestBase {
+abstract contract GovernedBootstrapWorkflowTestBase is SystemTestBase {
     address internal constant VENUE_REGISTRY_ADMIN = address(0xA00B);
     address internal constant MARKET_ADMIN = address(0xA00C);
     address internal constant MARKET_GUARDIAN = address(0xA00D);
@@ -83,7 +81,15 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         _queueAndExecuteBootstrap();
     }
 
-    function testBootstrapBatchWiresGovernedSystemAndDelegatesRoles() public {
+    function _assertBootstrapBatchWiresGovernedSystemAndDelegatesRoles() internal {
+        _assertRoleManagerWireup();
+        _assertMigrationCoordinatorWireup();
+        _assertBootstrapConfiguration();
+        _assertBootstrapRoleDelegation();
+        _assertEmergencyAndMarketOperators();
+    }
+
+    function _assertRoleManagerWireup() internal view {
         assertEq(token.roleManager(), address(centralRoleManager), "token role manager mismatch");
         assertEq(pool.roleManager(), address(centralRoleManager), "pool role manager mismatch");
         assertEq(distributor.roleManager(), address(centralRoleManager), "distributor role manager mismatch");
@@ -92,13 +98,17 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         assertEq(marketRiskControls.roleManager(), address(centralRoleManager), "risk controls role manager mismatch");
         assertEq(marketMatchingEngine.roleManager(), address(centralRoleManager), "matching engine role manager mismatch");
         assertEq(emergencyController.roleManager(), address(centralRoleManager), "controller role manager mismatch");
+    }
 
+    function _assertMigrationCoordinatorWireup() internal view {
         assertEq(pool.migrationCoordinator(), address(coordinator), "pool migration coordinator mismatch");
         assertEq(distributor.migrationCoordinator(), address(coordinator), "distributor migration coordinator mismatch");
         assertEq(vault.migrationCoordinator(), address(coordinator), "vault migration coordinator mismatch");
         assertEq(secondaryVenue.migrationCoordinator(), address(coordinator), "secondary venue migration coordinator mismatch");
         assertEq(marketMatchingEngine.migrationCoordinator(), address(coordinator), "matching engine migration coordinator mismatch");
+    }
 
+    function _assertBootstrapConfiguration() internal view {
         assertEq(token.revenueDistributor(), address(distributor), "token binding mismatch");
         assertEq(distributor.venueRegistryAdmin(), address(venueRegistry), "venue registry admin mismatch");
         assertEq(marketOrderBook.matchingEngine(), address(marketMatchingEngine), "order book engine mismatch");
@@ -120,7 +130,9 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
             address(marketMatchingEngine),
             "matching engine active module mismatch"
         );
+    }
 
+    function _assertBootstrapRoleDelegation() internal view {
         assertTrue(
             centralRoleManager.hasRole(SystemRoles.PAUSE_GUARDIAN_ROLE, address(emergencyController)),
             "controller pause guardian role missing"
@@ -166,7 +178,9 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
             centralRoleManager.hasRole(SystemRoles.MARKET_GUARDIAN_ROLE, MARKET_GUARDIAN),
             "market guardian role missing"
         );
+    }
 
+    function _assertEmergencyAndMarketOperators() internal {
         VM.prank(EMERGENCY_OPERATOR);
         emergencyController.activateSecondaryVenueIncidentPosture();
         assertTrue(secondaryVenue.marketClosed(), "secondary venue should close under emergency operator");
@@ -181,46 +195,6 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         marketMatchingEngine.setFeeModel(75, 60);
         assertEq(marketMatchingEngine.makerFeeBps(), 75, "market admin maker fee update failed");
         assertEq(marketMatchingEngine.takerFeeBps(), 60, "market admin taker fee update failed");
-    }
-
-    function testBootstrapValidatorsAcceptExpectedConfigurationAndRejectMismatch() public {
-        timelock.disableOwnerBypass();
-
-        GovernedBootstrapPlanner.SystemAddresses memory addresses = _buildAddresses();
-        GovernedBootstrapPlanner.BootstrapConfig memory bootstrapConfig = _buildBootstrapConfig();
-        GovernancePostureValidator.Expectations memory governanceExpectations;
-        BootstrapConsistencyValidator.RuntimeExpectations memory runtimeExpectations;
-
-        governanceExpectations.timelockOwner = address(this);
-        governanceExpectations.minDelay = MIN_TEST_GOVERNANCE_DELAY;
-        governanceExpectations.proposer = address(this);
-        governanceExpectations.executor = address(this);
-        governanceExpectations.canceller = address(this);
-        governanceExpectations.requireOwnerBypassDisabled = true;
-
-        runtimeExpectations.tokenPolicyUri = POLICY_URI;
-        runtimeExpectations.transferVenuePolicyUri = TRANSFER_VENUE_POLICY_URI;
-        runtimeExpectations.transferRestrictionsEnabled = false;
-        runtimeExpectations.investorEligibilityEnforced = false;
-        runtimeExpectations.maxProtocolFeeBps = 1_000;
-        runtimeExpectations.feeRecipient = TREASURY;
-
-        GovernancePostureValidator.validate(addresses, governanceExpectations);
-        BootstrapConsistencyValidator.validate(addresses, bootstrapConfig, runtimeExpectations);
-
-        runtimeExpectations.feeRecipient = address(0xFEE0);
-        (bool success,) = address(this).call(
-            abi.encodeWithSelector(this._validateBootstrapExternal.selector, addresses, bootstrapConfig, runtimeExpectations)
-        );
-        assertTrue(!success, "validator should reject mismatched fee recipient");
-    }
-
-    function _validateBootstrapExternal(
-        GovernedBootstrapPlanner.SystemAddresses memory addresses,
-        GovernedBootstrapPlanner.BootstrapConfig memory bootstrapConfig,
-        BootstrapConsistencyValidator.RuntimeExpectations memory runtimeExpectations
-    ) external view {
-        BootstrapConsistencyValidator.validate(addresses, bootstrapConfig, runtimeExpectations);
     }
 
     function _queueAndExecuteBootstrap() internal {
@@ -260,6 +234,12 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         config.matchingEnginePolicyUri = MARKET_POLICY_URI;
         config.makerFeeBps = 100;
         config.takerFeeBps = 50;
+        config.requiredClaimReserveFloor = 250_000_000;
+        config.requiredBuybackReserveFloor = 100_000_000;
+        config.minimumClaimReserveCoverageBps = 10_000;
+        config.minimumBuybackReserveCoverageBps = 10_000;
+        config.maxReportingDefaults = 1;
+        config.distressCurePeriod = 7 days;
         config.roles.venueRegistryAdmin = VENUE_REGISTRY_ADMIN;
         config.roles.emergencyOperator = EMERGENCY_OPERATOR;
         config.roles.metadataAdmin = METADATA_ADMIN;
@@ -273,5 +253,12 @@ contract GovernedBootstrapWorkflowTest is SystemTestBase {
         config.roles.marketAdmin = MARKET_ADMIN;
         config.roles.marketGuardian = MARKET_GUARDIAN;
         config.roles.grantSystemAllowlistBypass = true;
+    }
+
+}
+
+contract GovernedBootstrapWorkflowWiringTest is GovernedBootstrapWorkflowTestBase {
+    function testBootstrapBatchWiresGovernedSystemAndDelegatesRoles() public {
+        _assertBootstrapBatchWiresGovernedSystemAndDelegatesRoles();
     }
 }

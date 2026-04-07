@@ -1,0 +1,111 @@
+<svg width="1600" height="980" viewBox="0 0 1600 980" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1L11 6L1 11V1Z" fill="#8C6A4C"/>
+    </marker>
+    <style>
+      .title { font: 700 28px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .small { font: 600 13px 'Avenir Next', 'Segoe UI', sans-serif; fill: #6B5645; letter-spacing: 0.08em; text-transform: uppercase; }
+      .section { font: 700 20px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .label { font: 700 16px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .body { font: 500 14px 'Avenir Next', 'Segoe UI', sans-serif; fill: #24313B; }
+      .hint { font: 600 12px 'Avenir Next', 'Segoe UI', sans-serif; fill: #5F4B3A; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" rx="28" fill="#FBF8F3"/>
+  <rect x="28" y="28" width="1544" height="924" rx="24" fill="#FFFDF9" stroke="#E7DDD0" stroke-width="2"/>
+
+  <text x="72" y="94" class="small">Fund Flows</text>
+  <text x="72" y="136" class="title">Settlement Tokens And SVT Move Through Three Main Operational Lanes</text>
+
+  <rect x="72" y="192" width="1456" height="212" rx="24" fill="#F8FBFF" stroke="#C2D9F2" stroke-width="2"/>
+  <text x="104" y="236" class="section">Primary Issuance Lane</text>
+  <rect x="104" y="278" width="214" height="76" rx="16" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="156" y="310" class="label">Treasury</text>
+  <text x="136" y="334" class="body">Holds unreleased supply</text>
+  <rect x="420" y="278" width="270" height="76" rx="16" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="454" y="310" class="label">PrimaryIssuancePool</text>
+  <text x="454" y="334" class="body">Sale inventory and settlement intake</text>
+  <rect x="792" y="278" width="214" height="76" rx="16" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="858" y="310" class="label">Investor</text>
+  <text x="828" y="334" class="body">Pays and receives SVT</text>
+  <rect x="1108" y="278" width="266" height="76" rx="16" fill="#FFFFFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="1146" y="310" class="label">Proceeds Recipient</text>
+  <text x="1140" y="334" class="body">Receives sale proceeds</text>
+
+  <line x1="318" y1="316" x2="420" y2="316" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="324" y="266" width="108" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="346" y="284" class="hint">1 release stock</text>
+
+  <line x1="690" y1="298" x2="792" y2="298" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="700" y="248" width="120" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="716" y="266" class="hint">2 deliver SVT</text>
+
+  <line x1="1006" y1="334" x2="1108" y2="334" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="1010" y="366" width="132" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="1028" y="384" class="hint">2 route proceeds</text>
+
+  <text x="104" y="384" class="body">
+    <tspan x="104" dy="0">Treasury stock enters the sale pool, investors pay with the configured settlement token,</tspan>
+    <tspan x="104" dy="22">and primary-sale proceeds route to the designated recipient rather than staying inside the token contract.</tspan>
+  </text>
+
+  <rect x="72" y="438" width="1456" height="212" rx="24" fill="#F4FBF6" stroke="#B8D7BF" stroke-width="2"/>
+  <text x="104" y="482" class="section">Revenue Distribution Lane</text>
+  <rect x="104" y="524" width="246" height="76" rx="16" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="148" y="556" class="label">Revenue Operator</text>
+  <text x="146" y="580" class="body">Deposits eligible revenue</text>
+  <rect x="458" y="524" width="286" height="76" rx="16" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="492" y="556" class="label">RevenueDistributor</text>
+  <text x="488" y="580" class="body">Reports, deposits, split logic, and claims</text>
+  <rect x="852" y="524" width="240" height="76" rx="16" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="924" y="556" class="label">Holders</text>
+  <text x="884" y="580" class="body">Claim pro-rata distributions</text>
+  <rect x="1200" y="524" width="240" height="76" rx="16" fill="#FFFFFF" stroke="#93C69C" stroke-width="2"/>
+  <text x="1234" y="556" class="label">Residual Recipient</text>
+  <text x="1230" y="580" class="body">Receives non-holder share</text>
+
+  <line x1="350" y1="562" x2="458" y2="562" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="368" y="512" width="126" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="386" y="530" class="hint">3 deposit revenue</text>
+
+  <line x1="744" y1="544" x2="852" y2="544" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="760" y="494" width="110" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="780" y="512" class="hint">4 holder claims</text>
+
+  <line x1="744" y1="580" x2="1200" y2="580" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="1048" y="566" class="hint">residual split</text>
+
+  <text x="104" y="630" class="body">
+    <tspan x="104" dy="0">RevenueDistributor is where the product becomes more than a token sale: it records formal periods,</tspan>
+    <tspan x="104" dy="22">accepts deposits, splits value between holders and residual channels, and preserves historical claim rights.</tspan>
+  </text>
+
+  <rect x="72" y="684" width="1456" height="212" rx="24" fill="#FFF8EF" stroke="#D8B186" stroke-width="2"/>
+  <text x="104" y="728" class="section">Exit And Secondary Market Lane</text>
+  <rect x="104" y="770" width="220" height="76" rx="16" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="166" y="802" class="label">Holder Wallet</text>
+  <text x="144" y="826" class="body">SVT enters exit or trade paths</text>
+  <rect x="428" y="770" width="224" height="76" rx="16" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="480" y="802" class="label">BuybackVault</text>
+  <text x="452" y="826" class="body">Reserve-backed redemption</text>
+  <rect x="756" y="770" width="262" height="76" rx="16" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="786" y="802" class="label">SecondaryTradingVenue</text>
+  <text x="804" y="826" class="body">Custodial listing and purchase</text>
+  <rect x="1122" y="770" width="322" height="76" rx="16" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="1160" y="802" class="label">MatchingEngine And SettlementRouter</text>
+  <text x="1176" y="826" class="body">Signed-order execution and settlement</text>
+
+  <line x1="324" y1="788" x2="428" y2="788" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="344" y="738" width="116" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="364" y="756" class="hint">5 redeem path</text>
+
+  <line x1="324" y1="808" x2="756" y2="808" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="494" y="858" width="134" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="518" y="876" class="hint">6 custodial trade</text>
+
+  <line x1="324" y1="828" x2="1122" y2="828" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="776" y="858" width="178" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="800" y="876" class="hint">7 signed-order execution</text>
+</svg>

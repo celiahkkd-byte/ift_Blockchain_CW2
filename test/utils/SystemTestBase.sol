@@ -192,6 +192,12 @@ contract SystemTestBase is TestBase {
         token.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
         distributor.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
         vault.setGovernanceDelay(MIN_TEST_GOVERNANCE_DELAY);
+        token.setLifecycleController(address(emergencyController));
+        pool.setLifecycleController(address(emergencyController));
+        distributor.setLifecycleController(address(emergencyController));
+        vault.setLifecycleController(address(emergencyController));
+        secondaryVenue.setLifecycleController(address(emergencyController));
+        marketRiskControls.setLifecycleController(address(emergencyController));
         emergencyController.setEmergencyOperator(EMERGENCY_OPERATOR);
         token.setPauseGuardian(address(emergencyController));
         pool.setEmergencyGuardian(address(emergencyController));
@@ -201,6 +207,7 @@ contract SystemTestBase is TestBase {
         marketOrderBook.setMatchingEngine(address(marketMatchingEngine));
         marketSettlementRouter.setMatchingEngine(address(marketMatchingEngine));
         marketMatchingEngine.setFeeModel(100, 50);
+        marketMatchingEngine.setLifecycleController(address(emergencyController));
         marketMatchingEngine.setEmergencyGuardian(address(emergencyController));
         marketRiskControls.setEmergencyGuardian(address(emergencyController));
         emergencyController.setAdvancedMarketStack(address(marketMatchingEngine), address(marketRiskControls));

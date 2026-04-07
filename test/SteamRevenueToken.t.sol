@@ -62,7 +62,7 @@ contract SteamRevenueTokenTest is SystemTestBase {
         assertEq(token.balanceOf(address(pool)), SALE_INVENTORY + 5_000 * 1e18, "pool inventory mismatch");
     }
 
-    function testPauseBlocksTransfersButBurnStillWorks() public {
+    function testPauseBlocksTransfersAndBurns() public {
         token.pause();
 
         VM.prank(TREASURY);
@@ -70,9 +70,10 @@ contract SteamRevenueTokenTest is SystemTestBase {
         assertTrue(!success, "paused transfer should fail");
 
         VM.prank(TREASURY);
-        token.burn(1_000 * 1e18);
+        (bool burnSucceeded,) = address(token).call(abi.encodeWithSelector(token.burn.selector, 1_000 * 1e18));
+        assertTrue(!burnSucceeded, "paused burn should fail");
 
-        assertEq(token.totalSupply(), INITIAL_SUPPLY - 1_000 * 1e18, "burn should reduce supply");
+        assertEq(token.totalSupply(), INITIAL_SUPPLY, "paused burn must not change supply");
     }
 
     function testMetadataAdminCanUpdateUris() public {

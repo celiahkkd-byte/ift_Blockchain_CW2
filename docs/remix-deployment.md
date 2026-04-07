@@ -3,11 +3,17 @@
 This project is structured to compile directly in Remix without external package
 dependencies.
 
-This document is the primary deployment route for coursework demonstration and
-submission evidence.
+This document covers the manual Remix route for classroom demonstration and
+submission evidence. It mirrors the current owner-led full-stack deployment
+shape in `script/Deploy.s.sol`, while Foundry remains the authoritative
+scripted deployment and validation toolchain.
 
 For coursework purposes, the deployer should be described consistently as the
 `SPV issuer`.
+
+For clean attachment to already deployed contracts in Remix, use the dedicated
+interface-only files in `contracts/remix/` together with
+[docs/remix-interface-layer.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/remix-interface-layer.md).
 
 ## 1. Illustrative Parameters
 
@@ -18,6 +24,10 @@ For coursework purposes, the deployer should be described consistently as the
 
 The example price above means `1.0` settlement-token units for `1` SVT when the
 settlement asset has `6` decimals.
+
+The sequence below matches the current 12-module owner-led full-stack when the
+optional registry, signed-order market stack, emergency controller, and
+analytics helper are all deployed.
 
 ## 2. Deployment Order
 
@@ -47,9 +57,9 @@ Constructor inputs:
 - `treasuryAddress`: wallet that should initially hold the fixed SVT supply
 - `initialSupply`: `1000000000000000000000000`
 - `assetReference`: `Steam Network Revenue Pool - Park A`
-- `contractURI`: `ipfs://bafkreifcwdwmzkjmauadpnomgeccjnwmx7kaq74iiyf23k5pqbjclfxsjy/contract.json`
-- `assetDocumentURI`: `ipfs://bafkreic7jhha2o5gaj4vb6etunuzlfzy44lzznj67vjaf4mmfuk56lior4/asset.json`
-- `policyURI`: `ipfs://bafkreiebsyuf3532dullevhxvsnwl3f2rynkdfcybjmehatrev3r2xbvda/policy.json`
+- `contractURI`: `ipfs://bafkreidr4xovktt3lsxsr7cdgdocagblsipfbltejdnkg2fjnttu2fsk6m`
+- `assetDocumentURI`: `ipfs://bafkreibu4nwrob5cwtjz6ybneb6im7cnezlm2g6vx7xpqmervcstojrbwa`
+- `policyURI`: `ipfs://bafkreidfbmgpobysdlinihvz3kjfr5jbgg62to6x3u7o54m73x3wuctw7a`
 
 ### Step 4. Deploy `PrimaryIssuancePool`
 
@@ -105,7 +115,7 @@ Constructor inputs:
 - `revenueDistributorAddress`: deployed `RevenueDistributor` address
 - `buybackVaultAddress`: deployed `BuybackVault` address
 - `settlementTokenAddress`: selected ERC-20 settlement token address
-- `transferVenuePolicyURI`: `ipfs://bafkreifixidv5zse4x5duk7qpzl2olcrqdk4jn6m3pf3apxrtpxyzwltwa/market-access.json`
+- `transferVenuePolicyURI`: `ipfs://bafkreigugdwi2dlxwtsuumqgazbm6s44oaebhforeiiwofepxewumlboqe`
 
 This optional layer can:
 
@@ -128,13 +138,15 @@ Deploy, in order:
 Use the same policy URI currently wired in `.env.example` for both venue and
 signed-order policy unless you intentionally publish split disclosures:
 
-- `marketPolicyURI`: `ipfs://bafkreifixidv5zse4x5duk7qpzl2olcrqdk4jn6m3pf3apxrtpxyzwltwa/market-access.json`
+- `marketPolicyURI`: `ipfs://bafkreigugdwi2dlxwtsuumqgazbm6s44oaebhforeiiwofepxewumlboqe`
 
 Then connect the stack by calling:
 
 - `setMatchingEngine(matchingEngineAddress)` on `SignedOrderBook`
 - `setMatchingEngine(matchingEngineAddress)` on `SettlementRouter`
-- optional `setFeeModel(makerFeeBps, takerFeeBps)` on `MatchingEngine`
+- `setSettlementAssetAllowed(settlementTokenAddress, true)` on `MarketRiskControls`
+- `setFeeModel(100, 50)` on `MatchingEngine` if you are mirroring the current
+  owner-led `.env.example` defaults
 
 This path provides EIP-712 orders, nonce cancellation, partial fills,
 maker/taker fee logic, and non-custodial settlement routing.
@@ -192,7 +204,7 @@ Optional but recommended after verification:
 If you do not manually lock the binding, the first successful formal revenue
 deposit will auto-lock it.
 
-### Step 12. Delegate Emergency-Guardian Roles
+### Step 12. Delegate Emergency and Lifecycle Control
 
 If `SystemEmergencyController` is deployed, assign it as:
 
@@ -201,9 +213,30 @@ If `SystemEmergencyController` is deployed, assign it as:
 - `emergencyGuardian` on `RevenueDistributor`
 - `emergencyGuardian` on `BuybackVault`
 - `emergencyGuardian` on `SecondaryTradingVenue`
+- `lifecycleController` on `SteamRevenueToken`
+- `lifecycleController` on `PrimaryIssuancePool`
+- `lifecycleController` on `RevenueDistributor`
+- `lifecycleController` on `BuybackVault`
+- `lifecycleController` on `SecondaryTradingVenue`
 
 This gives the system a coherent emergency posture during a settlement-token or
 venue incident.
+
+If the signed-order stack is also deployed, additionally assign:
+
+- `emergencyGuardian` on `MarketRiskControls`
+- `emergencyGuardian` on `MatchingEngine`
+- `lifecycleController` on `MarketRiskControls`
+- `lifecycleController` on `MatchingEngine`
+- `setAdvancedMarketStack(matchingEngineAddress, marketRiskControlsAddress)` on
+  `SystemEmergencyController`
+
+Then mirror the current scripted threshold setup by calling:
+
+- `setReserveObligations(250000000, 100000000)` on
+  `SystemEmergencyController`
+- `setDistressThresholds(10000, 10000, 1, 604800)` on
+  `SystemEmergencyController`
 
 ### Step 13. Delegate Secondary-Market Venue Control
 
@@ -213,7 +246,11 @@ From the owner wallet call:
 
 Then register the deployable orderbook venue:
 
-- `registerVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0, "ipfs://steam/venues/secondary-trading-venue.json")` on `TransferVenueRegistry`
+- `registerVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0, transferVenuePolicyURI)` on `TransferVenueRegistry`
+
+If the signed-order stack is deployed, also register:
+
+- `registerVenue(matchingEngineAddress, ORDERBOOK, true, false, settlementTokenAddress, 0, 0, 0, marketPolicyURI)` on `TransferVenueRegistry`
 
 This gives the registry contract authority to update venue exclusions without
 giving it broader distribution-policy powers.

@@ -9,6 +9,13 @@
   "token_name": "Steam Revenue Token",
   "token_symbol": "SVT",
   "reporting_entity_role": "SPV issuer",
+  "obligation_context": {
+    "period_label": "2026-04",
+    "report_hash_algorithm": "KECCAK256",
+    "transfer_compliance_attested": true,
+    "venue_compliance_attested": true,
+    "minimum_period_deposit_smallest_unit": 1000000000000
+  },
   "distribution_memo": "April 2026 eligible net cash flow",
   "settlement_token": {
     "name": "Mock USD",
@@ -22,7 +29,7 @@
     "eligible_net_cash_flow": "1000000.00",
     "note": "Eligible net cash flow = gross revenue minus operating and maintenance costs."
   },
-  "distribution_basis": "Eligible net cash flow for the period is deposited into RevenueDistributor and becomes claimable by the eligible circulating holder set on a pro-rata basis.",
+  "distribution_basis": "Eligible net cash flow for the period is deposited into RevenueDistributor and becomes claimable by the eligible circulating holder set on a pro-rata basis after the corresponding period report has been filed.",
   "onchain_distribution": {
     "token_contract_address": "REPLACE_WITH_DEPLOYED_SVT_ADDRESS",
     "distribution_transaction_hash": "REPLACE_WITH_CONFIRMED_DISTRIBUTION_TX_HASH",
@@ -36,5 +43,5 @@
     "docs/architecture.md",
     "docs/validation-checklist.md"
   ],
-  "verification_note": "This report file is a project-owned template for a real distribution disclosure. Before publication, replace the deployment-specific address, transaction hash, report URI, and report hash fields with the final values for the relevant accounting period."
+  "verification_note": "This report file is a project-owned template for a real distribution disclosure. Before publication, replace the deployment-specific address, transaction hash, report URI, and report hash fields with the final values for the relevant accounting period and keep them consistent with the filed period obligation."
 }

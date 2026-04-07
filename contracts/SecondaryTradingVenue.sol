@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "./interfaces/IERC20.sol";
+import {IProtocolLifecycleController} from "./interfaces/IProtocolLifecycleController.sol";
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
 import {ISecondaryTradingVenueMigrationControl} from "./interfaces/IMigrationControl.sol";
 import {Owned} from "./utils/Owned.sol";
@@ -10,6 +11,9 @@ import {SafeTransferLib} from "./utils/SafeTransferLib.sol";
 import {SystemRoles} from "./utils/SystemRoles.sol";
 import {TimelockedRecovery} from "./utils/TimelockedRecovery.sol";
 
+/// @title Secondary Trading Venue
+/// @notice Escrow-based listing venue for secondary SVT transfers settled in an ERC-20 asset.
+/// @dev Listed venue inventory remains explicit on-chain so it can be excluded from holder claims when configured.
 contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, ISecondaryTradingVenueMigrationControl {
     using SafeTransferLib for IERC20;
 
@@ -29,6 +33,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     address public marketAdmin;
     address public emergencyGuardian;
     address public roleManager;
+    address public lifecycleController;
     address public migrationCoordinator;
     bool public marketClosed;
     bool public migrationMarketCloseLocked;
@@ -42,6 +47,7 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     event MarketAdminUpdated(address indexed previousAdmin, address indexed newAdmin);
     event EmergencyGuardianUpdated(address indexed previousGuardian, address indexed newGuardian);
     event RoleManagerUpdated(address indexed previousRoleManager, address indexed newRoleManager);
+    event LifecycleControllerUpdated(address indexed previousController, address indexed newController);
     event MigrationCoordinatorUpdated(address indexed previousCoordinator, address indexed newCoordinator);
     event MigrationMarketCloseLockUpdated(bool locked);
     event MarketStatusUpdated(bool marketClosed);
@@ -66,6 +72,10 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
     );
     event UntrackedProductInventoryRecovered(address indexed recipient, uint256 amount);
 
+    /// @notice Deploys the custodial secondary-market venue for a product and settlement token pair.
+    /// @param initialOwner Owner with authority over market controls and recovery actions.
+    /// @param productTokenAddress Product token listed on the venue.
+    /// @param settlementTokenAddress Settlement token used to pay sellers.
     constructor(address initialOwner, address productTokenAddress, address settlementTokenAddress) Owned(initialOwner) {
         require(productTokenAddress != address(0), "product token=0");
         require(settlementTokenAddress != address(0), "settlement token=0");
@@ -77,18 +87,32 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         PRODUCT_TOKEN_UNIT = 10 ** tokenDecimals;
     }
 
+    /// @notice Returns the product token listed on the venue.
+    /// @return The ERC-20 product token instance.
     function productToken() public view returns (IERC20) {
         return PRODUCT_TOKEN;
     }
 
+    /// @notice Returns the settlement token used to pay sellers.
+    /// @return The ERC-20 settlement token instance.
     function settlementToken() public view returns (IERC20) {
         return SETTLEMENT_TOKEN;
     }
 
+    /// @notice Returns the base unit used to convert between whole-token prices and token amounts.
+    /// @return Product token unit derived from token decimals.
     function productTokenUnit() public view returns (uint256) {
         return PRODUCT_TOKEN_UNIT;
     }
 
+    /// @notice Returns the stored state for a listing.
+    /// @param listingId Listing identifier to inspect.
+    /// @return seller Listing seller.
+    /// @return proceedsRecipient Recipient of settlement-token proceeds.
+    /// @return unitPrice Price per whole token unit.
+    /// @return amountRemaining Unsold token amount still in escrow.
+    /// @return expiry Optional listing expiry timestamp.
+    /// @return active True when the listing is still active.
     function listingState(uint256 listingId)
         external
         view
@@ -125,6 +149,10 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         return listing.active && listing.expiry != 0 && block.timestamp > listing.expiry;
     }
 
+    /// @notice Quotes the settlement-token payment required for a listing purchase.
+    /// @param listingId Listing identifier being purchased from.
+    /// @param tokenAmount Token amount to purchase.
+    /// @return Settlement-token amount owed for the purchase.
     function quotePurchase(uint256 listingId, uint256 tokenAmount) public view returns (uint256) {
         Listing storage listing = _listings[listingId];
         require(listing.active, "listing inactive");
@@ -144,6 +172,12 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         roleManager = newRoleManager;
     }
 
+    function setLifecycleController(address newController) external onlyOwner {
+        require(newController == address(0) || newController.code.length > 0, "controller not contract");
+        emit LifecycleControllerUpdated(lifecycleController, newController);
+        lifecycleController = newController;
+    }
+
     function setMigrationCoordinator(address newCoordinator) external onlyOwner {
         require(newCoordinator == address(0) || newCoordinator.code.length > 0, "coordinator not contract");
         emit MigrationCoordinatorUpdated(migrationCoordinator, newCoordinator);
@@ -155,6 +189,8 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         emergencyGuardian = newGuardian;
     }
 
+    /// @notice Opens or closes the venue in response to operational or lifecycle needs.
+    /// @param closed True to close the venue, false to reopen it when permitted.
     function setMarketClosed(bool closed) external {
         if (closed) {
             require(
@@ -165,7 +201,8 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
             );
         } else {
             require(
-                msg.sender == owner || msg.sender == marketAdmin || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
+                msg.sender == owner || msg.sender == marketAdmin || msg.sender == lifecycleController
+                    || _hasRole(SystemRoles.MARKET_ADMIN_ROLE, msg.sender),
                 "owner/market admin only"
             );
             require(!migrationMarketCloseLocked, "migration close locked");
@@ -186,11 +223,18 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         emit MarketStatusUpdated(closed);
     }
 
+    /// @notice Creates a secondary listing by escrowing already issued SVT inventory.
+    /// @param tokenAmount Token amount to list for sale.
+    /// @param unitPrice Settlement-token price per whole token unit.
+    /// @param expiry Optional listing expiry timestamp, or zero for no expiry.
+    /// @param proceedsRecipient Recipient of settlement-token proceeds.
+    /// @return listingId Newly created listing identifier.
     function createListing(uint256 tokenAmount, uint256 unitPrice, uint256 expiry, address proceedsRecipient)
         external
         nonReentrant
         returns (uint256 listingId)
     {
+        require(_protocolState() == 0, "protocol restricted");
         require(!marketClosed, "market closed");
         require(tokenAmount > 0, "tokenAmount=0");
         require(unitPrice > 0, "unitPrice=0");
@@ -217,7 +261,11 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         emit ListingCreated(listingId, msg.sender, proceedsRecipient, tokenAmount, unitPrice, expiry);
     }
 
+    /// @notice Updates the unit price of an active listing.
+    /// @param listingId Listing identifier to update.
+    /// @param newUnitPrice Replacement price per whole token unit.
     function updateListingPrice(uint256 listingId, uint256 newUnitPrice) external {
+        require(_protocolState() == 0, "protocol restricted");
         Listing storage listing = _listings[listingId];
         require(msg.sender == listing.seller, "seller only");
         require(listing.active, "listing inactive");
@@ -227,7 +275,11 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         listing.unitPrice = newUnitPrice;
     }
 
+    /// @notice Updates the expiry of an active listing.
+    /// @param listingId Listing identifier to update.
+    /// @param newExpiry New expiry timestamp, or zero for no expiry.
     function updateListingExpiry(uint256 listingId, uint256 newExpiry) external {
+        require(_protocolState() == 0, "protocol restricted");
         Listing storage listing = _listings[listingId];
         require(msg.sender == listing.seller, "seller only");
         require(listing.active, "listing inactive");
@@ -237,6 +289,8 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         listing.expiry = newExpiry;
     }
 
+    /// @notice Cancels an active listing and returns any unsold inventory to the seller.
+    /// @param listingId Listing identifier to cancel.
     function cancelListing(uint256 listingId) external nonReentrant {
         Listing storage listing = _listings[listingId];
         require(listing.active, "listing inactive");
@@ -251,6 +305,8 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         emit ListingCancelled(listingId, listing.seller, unsoldAmount);
     }
 
+    /// @notice Closes an expired listing and returns unsold inventory to the seller.
+    /// @param listingId Listing identifier to close.
     function closeExpiredListing(uint256 listingId) external nonReentrant {
         Listing storage listing = _listings[listingId];
         require(listing.active, "listing inactive");
@@ -262,11 +318,17 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         emit ListingExpired(listingId, msg.sender, listing.seller, unsoldAmount);
     }
 
+    /// @notice Purchases listed inventory and routes settlement directly to the seller's proceeds recipient.
+    /// @param listingId Listing identifier to purchase from.
+    /// @param tokenAmount Token amount to purchase.
+    /// @param recipient Recipient of the purchased product tokens.
+    /// @return settlementAmount Settlement-token amount paid to the seller's proceeds recipient.
     function purchase(uint256 listingId, uint256 tokenAmount, address recipient)
         external
         nonReentrant
         returns (uint256 settlementAmount)
     {
+        require(_protocolState() == 0, "protocol restricted");
         require(!marketClosed, "market closed");
         require(recipient != address(0), "recipient=0");
 
@@ -313,6 +375,9 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
         IERC20(tokenAddress).safeTransfer(recipient, amount);
     }
 
+    /// @notice Recovers product inventory held by the venue that is not tied to active listings.
+    /// @param recipient Recipient of the recovered inventory.
+    /// @param amount Untracked inventory amount to recover.
     function recoverUntrackedProductInventory(address recipient, uint256 amount) external onlyOwner nonReentrant {
         require(recipient != address(0), "recipient=0");
         uint256 productBalance = PRODUCT_TOKEN.balanceOf(address(this));
@@ -337,5 +402,13 @@ contract SecondaryTradingVenue is Owned, ReentrancyGuard, TimelockedRecovery, IS
 
     function _hasRole(bytes32 role, address account) internal view returns (bool) {
         return roleManager != address(0) && IRoleManager(roleManager).hasRole(role, account);
+    }
+
+    function _protocolState() internal view returns (uint8 state) {
+        if (lifecycleController == address(0)) {
+            return 0;
+        }
+
+        return IProtocolLifecycleController(lifecycleController).protocolState();
     }
 }

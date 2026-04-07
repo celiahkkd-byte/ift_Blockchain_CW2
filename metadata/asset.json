@@ -1,6 +1,6 @@
 {
   "name": "Steam Network Revenue Pool - Park A",
-  "description": "Asset-level disclosure metadata for the revenue pool referenced by Steam Revenue Token (SVT). The referenced asset is a ring-fenced revenue entitlement over an industrial steam-network operating pool rather than direct title to plant or land.",
+  "description": "Asset-level disclosure metadata for the revenue pool referenced by Steam Revenue Token (SVT). The referenced asset is a ring-fenced revenue entitlement over an industrial steam-network operating pool rather than direct title to plant or land, and the product embeds chain-enforced period obligations, holder claim accounting, and liquidation claim flows around that revenue source.",
   "document_type": "Asset Disclosure Metadata",
   "project": "Steam Revenue Tokenisation",
   "asset_reference": "Steam Network Revenue Pool - Park A",
@@ -10,7 +10,7 @@
   "token_model": "Fungible ERC-20 revenue-right instrument",
   "issuer_role_assumption": "An SPV issuer or equivalent project vehicle packages the defined revenue pool into a governed tokenised product and maintains the disclosure package.",
   "issuer_structure_note": "The issuer references an identified revenue pool rather than transferring direct title to boilers, pipework, land, or other physical infrastructure.",
-  "issuer_right_to_issue_note": "The issuer is responsible for product configuration, treasury release discipline, disclosure maintenance, and evidence-backed revenue reporting.",
+  "issuer_right_to_issue_note": "The issuer is responsible for product configuration, treasury release discipline, disclosure maintenance, period-by-period reporting, reserve-support discipline, and evidence-backed revenue reporting.",
   "revenue_scope": "Only eligible net cash flows allocated to the defined revenue pool are intended for on-chain distribution.",
   "excluded_rights": [
     "No direct ownership of boilers, pipework, land, or plant equipment",
@@ -19,8 +19,9 @@
     "No guarantee of secondary-market liquidity or exit pricing"
   ],
   "token_rights": [
-    "Pro-rata claim on eligible stablecoin revenue distributions",
-    "Transferable ERC-20 position representing pooled revenue exposure",
+    "Pro-rata claim on eligible stablecoin revenue distributions while the protocol remains live",
+    "Pro-rata claim on deposited liquidation proceeds if the lifecycle enters Liquidation and proceeds are funded",
+    "Transferable ERC-20 position representing pooled revenue exposure, subject to lifecycle state and any enabled eligibility controls",
     "Access to venue-supported transfer or sale where counterparties exist",
     "Optional access to a funded buyback or redemption path if activated by the issuer"
   ],
@@ -30,20 +31,34 @@
     "Maintenance and site expenses",
     "Eligible net cash flow deposited on-chain through RevenueDistributor"
   ],
-  "distribution_basis": "Settlement-token distributions are deposited into RevenueDistributor and allocated pro rata to eligible circulating balances after excluding treasury inventory, sale-pool inventory, and any registered claim-excluded venue inventory.",
+  "distribution_basis": "Settlement-token distributions are deposited into RevenueDistributor and allocated pro rata to eligible circulating balances after excluding treasury inventory, sale-pool inventory, and any registered claim-excluded venue inventory. The operator may fund the distributor either through a direct holder-revenue path or through a gross-revenue path that allocates a residual portion to the configured residual recipient.",
+  "claim_accounting_basis": "Historical accrued claims remain with the pre-transfer holder under magnified-correction accounting, while future claims follow the current eligible holder set after treasury, sale-pool, and configured venue exclusions are applied.",
+  "issuer_obligation_framework": [
+    "For each formal revenue period, the operator should schedule a due date and minimum deposit requirement on-chain",
+    "Each period report should bind periodLabel, reportURI, reportHash, and report-hash algorithm coherently",
+    "Transfer-compliance and venue-compliance attestations should be provided where the configured period obligation requires them",
+    "Reserve-support and payout-coverage thresholds should be monitored through the protocol distress controller",
+    "If distress is not cured within the configured window, the operator should transition to liquidation funding and closure procedures",
+    "If liquidation is activated, liquidation proceeds should be deposited with reconciliation evidence and the protocol should close only after both ordinary and liquidation claims are fully reconciled"
+  ],
   "risk_factors": [
     "Customer concentration risk",
     "Operational downtime risk",
     "Energy input cost volatility",
     "Legal enforceability of off-chain ring-fencing",
     "Liquidity and secondary-market access risk",
-    "Governance and operator execution risk"
+    "Transfer restrictions, lifecycle controls, or migration freezes may reduce practical transferability",
+    "Governance and operator execution risk",
+    "Reporting default and missed-period risk",
+    "Reserve-coverage and payout-shortfall risk"
   ],
   "governance_and_controls": [
     "CoreTimelock for governed execution of high-risk owner actions",
-    "RoleManager for admin, guardian, operator, and allowlist assignments",
-    "MigrationCoordinator for deprecation, successor, and freeze signalling",
+    "RoleManager for admin, guardian, operator, allowlist, and eligible-investor assignments",
+    "MigrationCoordinator for deprecation, successor, cut-off, and freeze signalling",
     "SystemEmergencyController for coordinated sale, market, distribution, and buyback incident response",
+    "Threshold-based protocol lifecycle control covering Normal, Distress, Liquidation, and Closed states",
+    "Optional token-transfer and primary-sale eligibility controls in governed deployments",
     "Restricted unsupported-token recovery behind delayed governance paths"
   ],
   "source_documents": [
@@ -65,5 +80,5 @@
     }
   ],
   "repository": "https://github.com/celiahkkd-byte/ift_Blockchain_CW2",
-  "disclaimer": "This asset metadata is intended to be the in-repository source document that is uploaded to content-addressed storage before deployment. Any chain-specific or legally binding publication should remain aligned with the same asset reference, rights description, and role assumptions."
+  "disclaimer": "This asset metadata is intended to be the in-repository source document that is uploaded to content-addressed storage before deployment. Any chain-specific or legally binding publication should remain aligned with the same asset reference, rights description, role assumptions, and claim-accounting model. Off-chain contracts, governance posture, and actual issuer remittance still determine whether the referenced revenue stream reaches the on-chain product as disclosed."
 }

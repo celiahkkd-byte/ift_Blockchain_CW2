@@ -35,6 +35,12 @@ contract ValidateGovernedBootstrap is GovernedBootstrapScriptBase {
         runtimeExpectations.investorEligibilityEnforced = VM.envOr("EXPECT_INVESTOR_ELIGIBILITY_ENFORCED", false);
         runtimeExpectations.maxProtocolFeeBps = VM.envOr("EXPECT_MAX_PROTOCOL_FEE_BPS", uint256(1_000));
         runtimeExpectations.feeRecipient = VM.envAddress("MATCHING_ENGINE_FEE_RECIPIENT");
+        runtimeExpectations.requiredClaimReserveFloor = VM.envUint("REQUIRED_CLAIM_RESERVE_FLOOR");
+        runtimeExpectations.requiredBuybackReserveFloor = VM.envUint("REQUIRED_BUYBACK_RESERVE_FLOOR");
+        runtimeExpectations.minimumClaimReserveCoverageBps = VM.envUint("MIN_CLAIM_RESERVE_COVERAGE_BPS");
+        runtimeExpectations.minimumBuybackReserveCoverageBps = VM.envUint("MIN_BUYBACK_RESERVE_COVERAGE_BPS");
+        runtimeExpectations.maxReportingDefaults = VM.envUint("MAX_REPORTING_DEFAULTS");
+        runtimeExpectations.distressCurePeriod = VM.envUint("DISTRESS_CURE_PERIOD");
 
         GovernancePostureValidator.validate(addresses, governanceExpectations);
         BootstrapConsistencyValidator.validate(addresses, bootstrapConfig, runtimeExpectations);

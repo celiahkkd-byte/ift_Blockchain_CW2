@@ -1,0 +1,82 @@
+<svg width="1540" height="860" viewBox="0 0 1540 860" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1L11 6L1 11V1Z" fill="#8C6A4C"/>
+    </marker>
+    <style>
+      .title { font: 700 28px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .small { font: 600 13px 'Avenir Next', 'Segoe UI', sans-serif; fill: #6B5645; letter-spacing: 0.08em; text-transform: uppercase; }
+      .section { font: 700 18px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .body { font: 500 14px 'Avenir Next', 'Segoe UI', sans-serif; fill: #24313B; }
+      .hint { font: 600 12px 'Avenir Next', 'Segoe UI', sans-serif; fill: #5F4B3A; letter-spacing: 0.04em; }
+    </style>
+  </defs>
+
+  <rect width="1540" height="860" rx="28" fill="#FBF8F3"/>
+  <rect x="28" y="28" width="1484" height="804" rx="24" fill="#FFFDF9" stroke="#E7DDD0" stroke-width="2"/>
+
+  <text x="72" y="94" class="small">Protocol State Machine</text>
+  <text x="72" y="136" class="title">Four Formal States Govern What The Product May Still Do</text>
+
+  <rect x="72" y="226" width="280" height="292" rx="22" fill="#F4FBF6" stroke="#93C69C" stroke-width="2"/>
+  <text x="104" y="264" class="section">Normal</text>
+  <text x="104" y="298" class="body">
+    <tspan x="104" dy="0">Issuance active</tspan>
+    <tspan x="104" dy="24">Revenue flowing</tspan>
+    <tspan x="104" dy="24">Claims open</tspan>
+    <tspan x="104" dy="36">Approved transfer and venue</tspan>
+    <tspan x="104" dy="24">activity may remain live.</tspan>
+  </text>
+
+  <rect x="430" y="226" width="280" height="292" rx="22" fill="#FFF3DA" stroke="#D8B186" stroke-width="2"/>
+  <text x="462" y="264" class="section">Distress</text>
+  <text x="462" y="298" class="body">
+    <tspan x="462" dy="0">Issuance frozen</tspan>
+    <tspan x="462" dy="24">Cure window active</tspan>
+    <tspan x="462" dy="24">Monitoring and remediation</tspan>
+    <tspan x="462" dy="36">Claims and corrective deposits</tspan>
+    <tspan x="462" dy="24">remain available.</tspan>
+  </text>
+
+  <rect x="788" y="226" width="280" height="292" rx="22" fill="#FCEDEA" stroke="#D7A7A1" stroke-width="2"/>
+  <text x="820" y="264" class="section">Liquidation</text>
+  <text x="820" y="298" class="body">
+    <tspan x="820" dy="0">Ordinary issuance closed</tspan>
+    <tspan x="820" dy="24">Trading restricted</tspan>
+    <tspan x="820" dy="24">Liquidation deposits and claims only</tspan>
+    <tspan x="820" dy="36">Residual value routes through the</tspan>
+    <tspan x="820" dy="24">distributor's liquidation accounting.</tspan>
+  </text>
+
+  <rect x="1146" y="226" width="280" height="292" rx="22" fill="#F4F2F1" stroke="#C8BDB3" stroke-width="2"/>
+  <text x="1178" y="264" class="section">Closed</text>
+  <text x="1178" y="298" class="body">
+    <tspan x="1178" dy="0">Historical balances may remain visible.</tspan>
+    <tspan x="1178" dy="36">Normal issuance and trading are no</tspan>
+    <tspan x="1178" dy="24">longer treated as live protocol activity.</tspan>
+  </text>
+
+  <line x1="352" y1="350" x2="430" y2="350" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="310" y="304" width="164" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="323" y="322" class="hint">shortfall, default, weakness</text>
+
+  <line x1="710" y1="350" x2="788" y2="350" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="704" y="304" width="150" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="721" y="322" class="hint">uncured after cure window</text>
+
+  <line x1="1068" y1="350" x2="1146" y2="350" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="1080" y="304" width="146" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="1097" y="322" class="hint">reconciliation complete</text>
+
+  <path d="M570 518V620H212V518" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="292" y="586" width="198" height="28" rx="14" fill="#FFF7EB" stroke="#D8B186" stroke-width="1.5"/>
+  <text x="309" y="604" class="hint">cure restores thresholds</text>
+
+  <rect x="72" y="676" width="1354" height="118" rx="20" fill="#FFF8EF" stroke="#E7DDD0" stroke-width="2"/>
+  <text x="104" y="716" class="section">Controller Role</text>
+  <text x="104" y="748" class="body">
+    <tspan x="104" dy="0">`SystemEmergencyController` does not merely raise alarms.</tspan>
+    <tspan x="104" dy="22">It pushes coherent posture changes across issuance, venue trading, buyback, and revenue modules</tspan>
+    <tspan x="104" dy="22">so that each protocol state has one operational meaning at any given time.</tspan>
+  </text>
+</svg>

@@ -1,0 +1,77 @@
+<svg width="1500" height="820" viewBox="0 0 1500 820" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1 1L11 6L1 11V1Z" fill="#8C6A4C"/>
+    </marker>
+    <style>
+      .title { font: 700 28px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .small { font: 600 13px 'Avenir Next', 'Segoe UI', sans-serif; fill: #6B5645; letter-spacing: 0.08em; text-transform: uppercase; }
+      .section { font: 700 19px 'Avenir Next', 'Segoe UI', sans-serif; fill: #162028; }
+      .body { font: 500 14px 'Avenir Next', 'Segoe UI', sans-serif; fill: #24313B; }
+      .hint { font: 600 12px 'Avenir Next', 'Segoe UI', sans-serif; fill: #5F4B3A; }
+    </style>
+  </defs>
+
+  <rect width="1500" height="820" rx="28" fill="#FBF8F3"/>
+  <rect x="28" y="28" width="1444" height="764" rx="24" fill="#FFFDF9" stroke="#E7DDD0" stroke-width="2"/>
+
+  <text x="72" y="94" class="small">Distress Escalation</text>
+  <text x="72" y="136" class="title">Multiple Trigger Families Feed One Distress State, Which Either Cures Or Escalates</text>
+
+  <rect x="92" y="214" width="270" height="92" rx="18" fill="#F8FBFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="124" y="250" class="section">Reporting default buildup</text>
+  <text x="124" y="278" class="body">Missed periods, incomplete reports,</text>
+  <text x="124" y="300" class="body">or uncured filing failures</text>
+
+  <rect x="432" y="214" width="270" height="92" rx="18" fill="#F8FBFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="466" y="250" class="section">Reserve coverage weakness</text>
+  <text x="466" y="278" class="body">Buyback or support reserves fall</text>
+  <text x="466" y="300" class="body">below policy expectations</text>
+
+  <rect x="772" y="214" width="270" height="92" rx="18" fill="#F8FBFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="832" y="250" class="section">Revenue shortfall</text>
+  <text x="832" y="278" class="body">Deposits fail to meet required</text>
+  <text x="832" y="300" class="body">support or timing thresholds</text>
+
+  <rect x="1112" y="214" width="270" height="92" rx="18" fill="#F8FBFF" stroke="#9FC0E7" stroke-width="2"/>
+  <text x="1152" y="250" class="section">Operational stress</text>
+  <text x="1152" y="278" class="body">Incident posture or unremedied</text>
+  <text x="1152" y="300" class="body">disruption requires containment</text>
+
+  <rect x="478" y="404" width="544" height="124" rx="24" fill="#FFF3DA" stroke="#D8B186" stroke-width="2"/>
+  <text x="652" y="446" class="section">Distress State</text>
+  <text x="514" y="478" class="body">
+    <tspan x="514" dy="0">Issuance closes, venue-led trading freezes or tightens,</tspan>
+    <tspan x="514" dy="22">reporting and corrective deposits remain available, and</tspan>
+    <tspan x="514" dy="22">ordinary buyback paths are constrained.</tspan>
+  </text>
+
+  <line x1="227" y1="306" x2="227" y2="404" stroke="#8C6A4C" stroke-width="3"/>
+  <line x1="567" y1="306" x2="567" y2="404" stroke="#8C6A4C" stroke-width="3"/>
+  <line x1="907" y1="306" x2="907" y2="404" stroke="#8C6A4C" stroke-width="3"/>
+  <line x1="1247" y1="306" x2="1247" y2="404" stroke="#8C6A4C" stroke-width="3"/>
+  <path d="M227 404H750" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M567 404H750" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M907 404H750" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M1247 404H750" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <polygon points="714,642 804,570 894,642 804,714" fill="#FFFFFF" stroke="#D8B186" stroke-width="2"/>
+  <text x="754" y="632" class="section">Cure deposit</text>
+  <text x="780" y="658" class="section">within</text>
+  <text x="762" y="684" class="section">window?</text>
+
+  <line x1="750" y1="528" x2="750" y2="570" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="424" y="618" width="202" height="84" rx="18" fill="#F4FBF6" stroke="#93C69C" stroke-width="2"/>
+  <text x="480" y="654" class="section">Return to Normal</text>
+  <text x="458" y="682" class="body">Thresholds restored in time</text>
+
+  <rect x="984" y="618" width="246" height="84" rx="18" fill="#FCEDEA" stroke="#D7A7A1" stroke-width="2"/>
+  <text x="1024" y="654" class="section">Escalate to Liquidation</text>
+  <text x="1022" y="682" class="body">Cure period expires unresolved</text>
+
+  <path d="M714 642H626" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M894 642H984" stroke="#8C6A4C" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="650" y="622" class="hint">yes</text>
+  <text x="930" y="622" class="hint">no</text>
+</svg>

@@ -568,6 +568,12 @@ print_governed_bootstrap_context_summary() {
   log_note "bootstrap batch label: ${BOOTSTRAP_BATCH_LABEL:-governed-bootstrap-v1}"
   log_note "expected owner bypass disabled: ${EXPECT_OWNER_BYPASS_DISABLED:-true}"
   log_note "maker/taker fee bps: ${MATCHING_ENGINE_MAKER_FEE_BPS}/${MATCHING_ENGINE_TAKER_FEE_BPS}"
+  log_note "claim reserve floor: ${REQUIRED_CLAIM_RESERVE_FLOOR:-0}"
+  log_note "buyback reserve floor: ${REQUIRED_BUYBACK_RESERVE_FLOOR:-0}"
+  log_note "claim coverage floor (bps): ${MIN_CLAIM_RESERVE_COVERAGE_BPS:-0}"
+  log_note "buyback coverage floor (bps): ${MIN_BUYBACK_RESERVE_COVERAGE_BPS:-0}"
+  log_note "max reporting defaults: ${MAX_REPORTING_DEFAULTS:-0}"
+  log_note "distress cure period (s): ${DISTRESS_CURE_PERIOD:-0}"
 }
 
 require_governed_address_book_env() {
@@ -591,8 +597,26 @@ require_governed_address_book_env() {
 
 require_governed_bootstrap_config_env() {
   require_address_env_vars SETTLEMENT_TOKEN_ADDRESS
-  require_uint_env_vars TIMELOCK_DELAY MATCHING_ENGINE_MAKER_FEE_BPS MATCHING_ENGINE_TAKER_FEE_BPS
+  require_uint_env_vars \
+    TIMELOCK_DELAY \
+    MATCHING_ENGINE_MAKER_FEE_BPS \
+    MATCHING_ENGINE_TAKER_FEE_BPS \
+    REQUIRED_CLAIM_RESERVE_FLOOR \
+    REQUIRED_BUYBACK_RESERVE_FLOOR \
+    MIN_CLAIM_RESERVE_COVERAGE_BPS \
+    MIN_BUYBACK_RESERVE_COVERAGE_BPS \
+    MAX_REPORTING_DEFAULTS \
+    DISTRESS_CURE_PERIOD
   require_nonplaceholder_string_env_vars TRANSFER_VENUE_POLICY_URI MARKET_POLICY_URI
+  if (( MIN_CLAIM_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_CLAIM_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( MIN_BUYBACK_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_BUYBACK_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( DISTRESS_CURE_PERIOD == 0 )); then
+    fail "DISTRESS_CURE_PERIOD must be greater than zero."
+  fi
   validate_optional_nonplaceholder_string_env_vars BOOTSTRAP_BATCH_LABEL
   validate_optional_address_env_vars \
     VENUE_REGISTRY_ADMIN \
@@ -630,7 +654,22 @@ require_owner_led_deploy_env() {
     SALE_INVENTORY \
     TOKEN_PRICE \
     MATCHING_ENGINE_MAKER_FEE_BPS \
-    MATCHING_ENGINE_TAKER_FEE_BPS
+    MATCHING_ENGINE_TAKER_FEE_BPS \
+    REQUIRED_CLAIM_RESERVE_FLOOR \
+    REQUIRED_BUYBACK_RESERVE_FLOOR \
+    MIN_CLAIM_RESERVE_COVERAGE_BPS \
+    MIN_BUYBACK_RESERVE_COVERAGE_BPS \
+    MAX_REPORTING_DEFAULTS \
+    DISTRESS_CURE_PERIOD
+  if (( MIN_CLAIM_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_CLAIM_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( MIN_BUYBACK_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_BUYBACK_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( DISTRESS_CURE_PERIOD == 0 )); then
+    fail "DISTRESS_CURE_PERIOD must be greater than zero."
+  fi
   require_nonplaceholder_string_env_vars \
     ASSET_REFERENCE \
     CONTRACT_URI \
@@ -654,7 +693,25 @@ require_governed_deploy_env() {
     REVENUE_OPERATOR \
     RESIDUAL_REVENUE_RECIPIENT \
     MATCHING_ENGINE_FEE_RECIPIENT
-  require_uint_env_vars TIMELOCK_DELAY TOKEN_INITIAL_SUPPLY TOKEN_PRICE
+  require_uint_env_vars \
+    TIMELOCK_DELAY \
+    TOKEN_INITIAL_SUPPLY \
+    TOKEN_PRICE \
+    REQUIRED_CLAIM_RESERVE_FLOOR \
+    REQUIRED_BUYBACK_RESERVE_FLOOR \
+    MIN_CLAIM_RESERVE_COVERAGE_BPS \
+    MIN_BUYBACK_RESERVE_COVERAGE_BPS \
+    MAX_REPORTING_DEFAULTS \
+    DISTRESS_CURE_PERIOD
+  if (( MIN_CLAIM_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_CLAIM_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( MIN_BUYBACK_RESERVE_COVERAGE_BPS > 10000 )); then
+    fail "MIN_BUYBACK_RESERVE_COVERAGE_BPS cannot exceed 10000."
+  fi
+  if (( DISTRESS_CURE_PERIOD == 0 )); then
+    fail "DISTRESS_CURE_PERIOD must be greater than zero."
+  fi
   require_nonplaceholder_string_env_vars \
     ASSET_REFERENCE \
     CONTRACT_URI \

@@ -1,8 +1,9 @@
-# Foundry Supplementary Workflow
+# Foundry Deployment Workflow
 
-This guide is optional. It supports local verification and scripted deployment,
-but it is not the primary coursework demonstration path. The recommended
-submission flow remains Remix with MetaMask on Sepolia.
+This guide covers the scripted deployment path for the SVT protocol. Foundry is
+the authoritative deployment and validation toolchain. The Remix interface files
+in `contracts/remix/` are used for post-deployment inspection and demonstration,
+not for the formal deployment process itself.
 
 ## 1. Prepare Metadata
 
@@ -66,6 +67,12 @@ Populate:
 - `MATCHING_ENGINE_FEE_RECIPIENT`
 - `MATCHING_ENGINE_MAKER_FEE_BPS`
 - `MATCHING_ENGINE_TAKER_FEE_BPS`
+- `REQUIRED_CLAIM_RESERVE_FLOOR`
+- `REQUIRED_BUYBACK_RESERVE_FLOOR`
+- `MIN_CLAIM_RESERVE_COVERAGE_BPS`
+- `MIN_BUYBACK_RESERVE_COVERAGE_BPS`
+- `MAX_REPORTING_DEFAULTS`
+- `DISTRESS_CURE_PERIOD`
 - uploaded URI for `metadata/contract.json` in `CONTRACT_URI`
 - uploaded URI for `metadata/asset.json` in `ASSET_DOCUMENT_URI`
 - uploaded URI for `metadata/policy.json` in `POLICY_URI`
@@ -78,6 +85,10 @@ Populate:
 The current shell wrappers are fail-closed. They now reject zero-address
 placeholders, malformed private keys, placeholder-style URIs, and incomplete
 governed address books before `forge script` starts.
+
+Owner-led and governed flows require the distress/liquidation threshold
+parameters above. Any full-stack upgrade should be treated as a new deployment
+rather than as an in-place patch to an older Sepolia deployment.
 
 Recommended operator discipline:
 
@@ -104,6 +115,25 @@ For the shortest operator-facing version of the governed flow, see
 forge build --offline
 forge test -q --offline
 ```
+
+This repository intentionally treats `--offline` as the safe default for local
+validation. It avoids external signature / explorer lookups that are not needed
+to test the contracts themselves.
+
+If `forge test` is run without `--offline` inside a constrained macOS runner,
+the compile step may succeed and then panic inside Rust's
+`system-configuration` crate after an `evm::traces::external` warning. That is
+an environment-level tooling failure, not a Solidity regression. Re-run with
+`--offline` first.
+
+If a runner also prints:
+
+```text
+failed to flush signature cache ... ~/.foundry/cache/signatures: Operation not permitted
+```
+
+the runner cannot write to the global Foundry cache directory. In a normal
+local shell where `~/.foundry` is writable, the warning should not appear.
 
 ## 4. Optional Scripted Deployment
 
@@ -195,6 +225,9 @@ Optional but recommended delegated operator variables:
 
 The scripted deployment now creates:
 
+- `CoreTimelock`
+- `RoleManager`
+- `MigrationCoordinator`
 - `SteamRevenueToken`
 - `PrimaryIssuancePool`
 - `RevenueDistributor`
@@ -207,6 +240,21 @@ The scripted deployment now creates:
 - `MatchingEngine`
 - `SystemEmergencyController`
 - `SteamRevenueAnalytics`
+
+### Full-Stack Validation Checklist
+
+After an owner-led full-stack deployment, validate at least:
+
+1. `SteamRevenueToken.revenueDistributor()` points to the deployed distributor.
+2. `TransferVenueRegistry` recognises `SecondaryTradingVenue` and `MatchingEngine` as live transfer venues.
+3. `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine` are mutually wired with the expected fee recipient and fee values.
+4. `SystemEmergencyController` is the lifecycle controller / guardian for token, pool, distributor, vault, venue, risk controls, and matching stack where applicable.
+5. `SALE_INVENTORY` is present in `PrimaryIssuancePool`, or has been released manually from treasury if treasury and deployer differ.
+6. Primary issuance works: buy SVT through `PrimaryIssuancePool.purchase(...)`.
+7. Secondary transferability works through direct transfer, `SecondaryTradingVenue`, and signed-order settlement.
+8. Obligation and revenue flow works: schedule a period, file a report, deposit revenue, and claim from `RevenueDistributor`.
+9. Distress / liquidation path works: trigger `enterDistressFromThresholds()`, escalate through `enterLiquidationAfterCureFailure()`, fund liquidation proceeds, and then close through `closeLiquidationProtocol()`.
+10. Exit path works where required: fund `BuybackVault`, queue and execute a buyback price, activate buyback, approve the vault, and redeem through `redeemToBuyback(...)`.
 
 Note: `Deploy.s.sol` is a convenience owner-led rollout. `DeployGovernedSystem.s.sol`
 solves the ownership problem by deploying modules directly under the timelock,
@@ -240,6 +288,10 @@ Those scripts queue and execute a single batch that:
 - wires `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine`,
 - registers live modules in `MigrationCoordinator`,
 - grants guardian roles to `SystemEmergencyController`,
+- wires `SystemEmergencyController` as the lifecycle controller for the
+  issuance, distribution, buyback, and market modules,
+- configures the reserve floors, coverage thresholds, reporting-default
+  threshold, and distress cure period,
 - optionally grants delegated admin roles and a delegated
   `TransferVenueRegistry.registryAdmin`,
 - and optionally grants system allowlist-bypass roles to treasury and the core
@@ -350,25 +402,35 @@ Record:
    the token pause guardian and the emergency guardian on the sale,
    distributor, buyback, secondary-venue, `MatchingEngine`, and
    `MarketRiskControls` layers.
-6. Optionally call `lockRevenueDistributor()` on the token after verification.
-7. Release sale inventory from treasury into `PrimaryIssuancePool`.
-8. Approve `PrimaryIssuancePool` to spend the investor settlement token.
-9. Purchase `SVT`.
-10. Approve `RevenueDistributor` to pull settlement tokens from the issuer or
+6. Confirm `SystemEmergencyController` is also the lifecycle controller for
+   `SteamRevenueToken`, `PrimaryIssuancePool`, `RevenueDistributor`,
+   `BuybackVault`, `SecondaryTradingVenue`, `MarketRiskControls`, and
+   `MatchingEngine`.
+7. Confirm the threshold configuration on `SystemEmergencyController`:
+   `requiredClaimReserveFloor`, `requiredBuybackReserveFloor`,
+   `minimumClaimReserveCoverageBps`, `minimumBuybackReserveCoverageBps`,
+   `maxReportingDefaults`, and `distressCurePeriod`.
+8. Optionally call `lockRevenueDistributor()` on the token after verification.
+9. Release sale inventory from treasury into `PrimaryIssuancePool`.
+10. Approve `PrimaryIssuancePool` to spend the investor settlement token.
+11. Purchase `SVT`.
+12. Approve `RevenueDistributor` to pull settlement tokens from the issuer or
    operator wallet.
-11. Call `depositRevenue(...)` or `depositGrossRevenue(...)` with a unique period
+13. Call `schedulePeriodObligation(...)` and `filePeriodReport(...)` where you
+    want a formal period obligation tracked on-chain.
+14. Call `depositRevenue(...)` or `depositGrossRevenue(...)` with a unique period
     label.
-12. The first successful revenue deposit auto-locks the distributor binding if
+15. The first successful revenue deposit auto-locks the distributor binding if
     it was not locked manually.
-13. Configure `SecondaryTradingVenue` as a claim-excluded supported venue
+16. Configure `SecondaryTradingVenue` as a claim-excluded supported venue
     through `TransferVenueRegistry.registerVenue(...)`.
-14. Approve `SecondaryTradingVenue` to escrow a holder listing and create a
+17. Approve `SecondaryTradingVenue` to escrow a holder listing and create a
     secondary listing.
-15. Approve the settlement token to `SecondaryTradingVenue` from a second
+18. Approve the settlement token to `SecondaryTradingVenue` from a second
     investor wallet and execute a secondary purchase.
-16. Optionally configure an additional AMM venue through
+19. Optionally configure an additional AMM venue through
     `TransferVenueRegistry.registerVenue(...)`.
-17. If the governed rollout was used, verify the queued bootstrap batch has
+20. If the governed rollout was used, verify the queued bootstrap batch has
     executed successfully before live use:
     `RoleManager` should be wired across modules, `MigrationCoordinator`
     should have active modules registered, `TransferVenueRegistry` should show

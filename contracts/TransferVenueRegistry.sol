@@ -7,6 +7,9 @@ import {RevenueDistributor} from "./RevenueDistributor.sol";
 import {SteamRevenueToken} from "./SteamRevenueToken.sol";
 import {Owned} from "./utils/Owned.sol";
 
+/// @title Transfer Venue Registry
+/// @notice Registry and policy layer for supported SVT transfer venues and market-access metadata.
+/// @dev The registry can coordinate claim exclusion for venue-held inventory through `RevenueDistributor`.
 contract TransferVenueRegistry is Owned {
     enum VenueKind {
         ORDERBOOK,
@@ -62,6 +65,13 @@ contract TransferVenueRegistry is Owned {
     event VenueClaimExclusionUpdated(address indexed venue, bool excluded);
     event VenuePolicyURIUpdated(address indexed venue, string previousURI, string newURI);
 
+    /// @notice Deploys the transfer-venue registry for an existing product stack.
+    /// @param initialOwner Owner with authority over venue policy.
+    /// @param tokenAddress Product token whose venues are being governed.
+    /// @param revenueDistributorAddress Distributor used for claim-exclusion updates.
+    /// @param buybackVaultAddress Buyback vault used for reference AMM configuration.
+    /// @param settlementTokenAddress Default settlement asset for registered venues.
+    /// @param transferVenuePolicyUri_ URI to the published transfer-venue policy.
     constructor(
         address initialOwner,
         address tokenAddress,
@@ -85,18 +95,26 @@ contract TransferVenueRegistry is Owned {
         emit SettlementAssetPolicyUpdated(settlementTokenAddress, true);
     }
 
+    /// @notice Returns the product token governed by this registry.
+    /// @return The SVT token instance.
     function productToken() public view returns (SteamRevenueToken) {
         return TOKEN;
     }
 
+    /// @notice Returns the revenue distributor updated when claim-exclusion policy changes.
+    /// @return The live revenue distributor instance.
     function revenueDistributor() public view returns (RevenueDistributor) {
         return REVENUE_DISTRIBUTOR;
     }
 
+    /// @notice Returns the buyback vault used for reference pricing hints.
+    /// @return The live buyback vault instance.
     function buybackVault() public view returns (BuybackVault) {
         return BUYBACK_VAULT;
     }
 
+    /// @notice Returns the default settlement asset for registered venues.
+    /// @return The default settlement token instance.
     function defaultSettlementToken() public view returns (IERC20) {
         return DEFAULT_SETTLEMENT_TOKEN;
     }
@@ -119,6 +137,16 @@ contract TransferVenueRegistry is Owned {
         emit SettlementAssetPolicyUpdated(settlementAsset, allowed);
     }
 
+    /// @notice Registers or refreshes policy for a supported venue.
+    /// @param venue Venue contract address.
+    /// @param kind Venue kind such as orderbook or AMM.
+    /// @param active True when the venue should be treated as active.
+    /// @param claimExcluded True when venue-held inventory should be excluded from claims.
+    /// @param settlementAsset Settlement asset used by the venue.
+    /// @param feeTier Fee tier hint for AMM-style venues.
+    /// @param lowerPriceBound Lower reference price bound for AMM-style venues.
+    /// @param upperPriceBound Upper reference price bound for AMM-style venues.
+    /// @param venuePolicyURI URI to the venue-specific policy artifact.
     function registerVenue(
         address venue,
         VenueKind kind,
@@ -175,6 +203,9 @@ contract TransferVenueRegistry is Owned {
         );
     }
 
+    /// @notice Activates or deactivates a registered venue.
+    /// @param venue Venue address to update.
+    /// @param active True when the venue should be treated as active.
     function setVenueActive(address venue, bool active) external {
         require(msg.sender == owner || msg.sender == registryAdmin, "owner/registry admin only");
         require(_venuePolicies[venue].registered, "venue not registered");
@@ -183,6 +214,10 @@ contract TransferVenueRegistry is Owned {
         emit VenueStatusUpdated(venue, active);
     }
 
+    /// @notice Deprecates or un-deprecates a registered venue and refreshes its policy URI.
+    /// @param venue Venue address to update.
+    /// @param deprecated True when the venue should be treated as deprecated.
+    /// @param venuePolicyURI Updated venue policy URI.
     function setVenueDeprecated(address venue, bool deprecated, string calldata venuePolicyURI) external {
         require(msg.sender == owner || msg.sender == registryAdmin, "owner/registry admin only");
         require(_venuePolicies[venue].registered, "venue not registered");
@@ -199,6 +234,9 @@ contract TransferVenueRegistry is Owned {
         emit VenuePolicyURIUpdated(venue, previousURI, venuePolicyURI);
     }
 
+    /// @notice Toggles whether a registered venue's inventory is excluded from holder claims.
+    /// @param venue Venue address to update.
+    /// @param excluded True when the venue inventory should be claim-excluded.
     function setVenueClaimExclusion(address venue, bool excluded) external {
         require(msg.sender == owner || msg.sender == registryAdmin, "owner/registry admin only");
         require(_venuePolicies[venue].registered, "venue not registered");
@@ -225,6 +263,18 @@ contract TransferVenueRegistry is Owned {
         return venuePolicy.registered && venuePolicy.active && !venuePolicy.deprecated;
     }
 
+    /// @notice Returns the full stored policy state for a venue.
+    /// @param venue Venue address to inspect.
+    /// @return registered True when the venue has been registered.
+    /// @return active True when the venue is active.
+    /// @return deprecated True when the venue has been deprecated.
+    /// @return claimExcluded True when venue-held inventory is excluded from claims.
+    /// @return kind Venue kind classification.
+    /// @return settlementAsset Settlement asset used by the venue.
+    /// @return feeTier Fee tier hint for AMM-style venues.
+    /// @return lowerPriceBound Lower reference price bound.
+    /// @return upperPriceBound Upper reference price bound.
+    /// @return venuePolicyURI URI to the venue-specific policy artifact.
     function venueState(address venue)
         external
         view
@@ -256,6 +306,12 @@ contract TransferVenueRegistry is Owned {
         );
     }
 
+    /// @notice Returns a reference AMM configuration anchored to the current buyback floor when available.
+    /// @return settlementAsset Default settlement asset for the suggested venue.
+    /// @return feeTier Suggested AMM fee tier.
+    /// @return referenceBuybackPrice Current buyback reference price.
+    /// @return lowerPriceBound Suggested lower price bound.
+    /// @return upperPriceBound Suggested upper price bound.
     function recommendedAmmConfiguration()
         external
         view

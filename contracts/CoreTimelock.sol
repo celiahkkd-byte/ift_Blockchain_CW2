@@ -3,6 +3,9 @@ pragma solidity ^0.8.24;
 
 import {Owned} from "./utils/Owned.sol";
 
+/// @title Core Timelock
+/// @notice Delayed governance executor for high-risk protocol changes.
+/// @dev Proposal, execution, and cancellation roles can be separated from the owner once bootstrap is complete.
 contract CoreTimelock is Owned {
     uint256 public constant MINIMUM_DELAY = 1 hours;
     uint256 public constant OPERATION_GRACE_PERIOD = 14 days;
@@ -59,6 +62,12 @@ contract CoreTimelock is Owned {
         _;
     }
 
+    /// @notice Deploys the timelock and optionally seeds proposer, executor, and canceller roles.
+    /// @param initialOwner Owner with authority over bootstrap role assignment.
+    /// @param initialDelay Minimum execution delay for scheduled operations.
+    /// @param initialProposer Optional proposer role to grant at deployment.
+    /// @param initialExecutor Optional executor role to grant at deployment.
+    /// @param initialCanceller Optional canceller role to grant at deployment.
     constructor(
         address initialOwner,
         uint256 initialDelay,
@@ -87,6 +96,12 @@ contract CoreTimelock is Owned {
 
     receive() external payable {}
 
+    /// @notice Hashes a single-call operation into its canonical identifier.
+    /// @param target Target contract to call.
+    /// @param value Native token value to send.
+    /// @param data Calldata payload to execute.
+    /// @param salt Salt that distinguishes otherwise identical operations.
+    /// @return operationId Canonical identifier for the operation.
     function hashOperation(address target, uint256 value, bytes calldata data, bytes32 salt)
         public
         pure
@@ -122,6 +137,9 @@ contract CoreTimelock is Owned {
         return operationTimestamps[operationId] == _EXECUTED_TIMESTAMP;
     }
 
+    /// @notice Returns the interpreted lifecycle state of an operation identifier.
+    /// @param operationId Operation identifier to inspect.
+    /// @return Current lifecycle state of the operation.
     function operationState(bytes32 operationId) public view returns (OperationState) {
         uint256 ts = operationTimestamps[operationId];
         if (ts == 0) return OperationState.Unknown;
@@ -142,6 +160,12 @@ contract CoreTimelock is Owned {
         state_ = operationState(operationId);
     }
 
+    /// @notice Schedules a single-call operation for later execution.
+    /// @param target Target contract to call.
+    /// @param value Native token value to send.
+    /// @param data Calldata payload to execute.
+    /// @param salt Salt that distinguishes otherwise identical operations.
+    /// @return operationId Identifier of the scheduled operation.
     function schedule(address target, uint256 value, bytes calldata data, bytes32 salt)
         external
         onlyProposer
@@ -233,6 +257,12 @@ contract CoreTimelock is Owned {
         emit BatchOperationCancelled(operationId);
     }
 
+    /// @notice Executes a ready single-call operation.
+    /// @param target Target contract to call.
+    /// @param value Native token value to send.
+    /// @param data Calldata payload to execute.
+    /// @param salt Salt that distinguishes the operation.
+    /// @return result Raw returndata from the executed call.
     function execute(address target, uint256 value, bytes calldata data, bytes32 salt)
         external
         payable
@@ -253,6 +283,12 @@ contract CoreTimelock is Owned {
         return returndata;
     }
 
+    /// @notice Executes a ready batch operation.
+    /// @param targets Target contracts to call.
+    /// @param values Native token values to send with each call.
+    /// @param data Calldata payloads to execute.
+    /// @param salt Salt that distinguishes the batch.
+    /// @return results Raw returndata for each executed call.
     function executeBatch(address[] calldata targets, uint256[] calldata values, bytes[] calldata data, bytes32 salt)
         external
         payable
@@ -278,12 +314,15 @@ contract CoreTimelock is Owned {
         emit BatchOperationExecuted(operationId, targets.length);
     }
 
+    /// @notice Permanently disables the owner's direct proposer, executor, and canceller bypass.
     function disableOwnerBypass() external onlyOwner {
         require(!ownerBypassDisabled, "owner bypass disabled");
         ownerBypassDisabled = true;
         emit OwnerBypassDisabled();
     }
 
+    /// @notice Updates the minimum governance delay through a timelocked self-call.
+    /// @param newDelay New minimum delay in seconds.
     function updateDelay(uint256 newDelay) external {
         require(msg.sender == address(this), "timelock only");
         require(newDelay >= MINIMUM_DELAY, "delay too short");

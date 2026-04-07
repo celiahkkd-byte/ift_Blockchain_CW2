@@ -13,7 +13,7 @@ if ! zsh "$SCRIPT_DIR/preflight-owner-led-testnet.sh"; then
 fi
 
 log_step "Owner-led deployment broadcast (slow, sequential)"
-if ! run_forge script/Deploy.s.sol:Deploy --broadcast --slow -vv; then
+if ! run_forge_script script/Deploy.s.sol:Deploy --broadcast --slow -vv; then
   fail "Owner-led deployment broadcast failed. Treat this deployment as abandoned rather than partially repairable. Fix the cause, then rerun from a fresh deployment path."
 fi
 

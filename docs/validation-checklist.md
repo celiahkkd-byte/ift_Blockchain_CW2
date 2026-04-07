@@ -80,6 +80,12 @@ Before submission, confirm:
   the token pause guardian and the emergency guardian on the sale,
   distributor, buyback, secondary-venue, `MatchingEngine`, and
   `MarketRiskControls` layers,
+- if `SystemEmergencyController` is deployed, it is also intentionally wired as
+  the lifecycle controller on the token, sale, distributor, buyback, venue,
+  market-risk, and matching-engine modules,
+- the configured reserve floors, coverage ratios, reporting-default
+  threshold, and distress cure period on `SystemEmergencyController` match the
+  reviewed deployment values,
 - if `SystemEmergencyController` is role-managed, `EMERGENCY_OPERATOR_ROLE` is
   granted intentionally in `RoleManager`,
 - if `MigrationCoordinator` is deployed, the intended active modules and any
@@ -112,6 +118,8 @@ demonstrated:
   by the sale or token layer as intended,
 - `depositRevenue(...)` and `depositGrossRevenue(...)` live in
   `RevenueDistributor`, not in the token itself,
+- if the formal obligation path is used, `schedulePeriodObligation(...)` and
+  `filePeriodReport(...)` are exercised coherently before the relevant deposit,
 - magnified per-share accounting remains within its signed-correction bound so
   transfer hooks and claims cannot deadlock from unchecked growth,
 - repeated use of the same formal accounting-period label is rejected,
@@ -144,6 +152,9 @@ demonstrated:
   paths exist in the distributor and buyback layers,
 - if `SystemEmergencyController` is deployed, its settlement-token, market, and
   full-stop postures produce the intended coordinated freezes,
+- if the lifecycle path is used, reserve shortfall, reporting default,
+  distress cure, liquidation proceeds, and closure transitions behave as
+  intended,
 - `fundBuybackReserve(...)` preloads reserve liquidity in `BuybackVault`,
 - `setMinimumBuybackNoticePeriod(...)` and `setBuybackWindow(...)` constrain the
   buyback path,
@@ -214,6 +225,8 @@ At the time of writing, the repository test suite covers:
   signed-order fill ceilings,
 - coordinated emergency postures across token, sale, distributor, buyback, and
   secondary venue,
+- lifecycle tests for reporting default, reserve or shortfall triggers,
+  Distress entry, Distress cure, liquidation proceeds, and closure,
 - full cross-module lifecycle behaviour.
 - timelock-owned production deployment, central role assignments, allowlist
   enforcement, migration deprecation, and central emergency-operator control.
