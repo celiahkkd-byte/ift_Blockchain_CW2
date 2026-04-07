@@ -371,34 +371,51 @@ Test organisation:
 
 ---
 
-## Demonstration Path (Remix + MetaMask + Sepolia)
+## Demonstration Path (Owner-Led Full-Stack + Remix + MetaMask + Sepolia)
 
-1. Deploy `SteamRevenueToken`, `PrimaryIssuancePool`, `RevenueDistributor`,
-   `BuybackVault`, `SecondaryTradingVenue`, `SystemEmergencyController`.
-2. Optionally deploy `TransferVenueRegistry`, signed-order stack, analytics.
-3. Bind distributor to token (`proposeRevenueDistributor` + `acceptTokenBinding`).
-4. Assign `SystemEmergencyController` as pause/emergency guardian.
-5. Release treasury tranche into `PrimaryIssuancePool`.
-6. Execute investor purchase.
-7. Create secondary listing or fill a signed order.
-8. Deposit revenue with disclosure metadata.
-9. Claim revenue from holder wallets.
-10. Optionally fund buyback, open window, and redeem.
+1. Deploy the full 12-module owner-led stack through `Deploy.s.sol` /
+   `script/deploy-testnet.sh`, then use that live deployment as the Remix
+   demonstration target.
+2. In Remix, upload `contracts/remix/`, compile the required interface files,
+   choose `Injected Provider - MetaMask`, and use `At Address` to attach the
+   already deployed contracts instead of deploying duplicates.
+3. Confirm the live wiring: token-distributor binding, emergency-controller
+   assignment, settlement-asset allowance, venue registration, and treasury
+   inventory release into `PrimaryIssuancePool`.
+4. Execute primary issuance through `PrimaryIssuancePool`.
+5. Demonstrate secondary transferability either through
+   `SecondaryTradingVenue` or through the signed-order stack
+   (`SignedOrderBook`, `SettlementRouter`, `MatchingEngine`) under
+   `TransferVenueRegistry` and `MarketRiskControls`.
+6. Deposit revenue with disclosure metadata through `RevenueDistributor` and
+   claim from holder wallets.
+7. Optionally fund `BuybackVault`, open a buyback window, redeem tokens, and
+   inspect analytics / lifecycle posture through `SteamRevenueAnalytics` and
+   `SystemEmergencyController`.
 
 Detailed step-by-step: [docs/remix-deployment.md](docs/remix-deployment.md).
 
 ## Submission Evidence
 
-| Item                            | Value                                 |
-|---------------------------------|---------------------------------------|
-| Testnet                         | Sepolia                               |
-| Product token address           | *to be inserted after deployment*     |
-| Primary sale address            | *to be inserted after deployment*     |
-| Revenue distributor address     | *to be inserted after deployment*     |
-| Buyback vault address           | *to be inserted after deployment*     |
-| Secondary venue address         | *to be inserted after deployment*     |
-| Settlement token                | Sepolia USDC or equivalent            |
-| Demo flow                       | deploy → fund → purchase → list → trade → deposit → claim → buyback |
+Current owner-led full-stack Sepolia deployment:
+
+| Item                            | Value |
+|---------------------------------|-------|
+| Testnet                         | Sepolia |
+| Settlement token                | Sepolia USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` |
+| SteamRevenueToken               | `0xAce6e66Eafd6754a6882E3CB4d6f44a3c10Ce8d7` |
+| PrimaryIssuancePool             | `0xEf6F4B02e64256B072addA01282ea83A151314fc` |
+| RevenueDistributor              | `0xb4bF09e0D004c23AD9901e66f00D0C71683E69e0` |
+| BuybackVault                    | `0x776fD84305814b65E547C0916816289b4Cbf49Da` |
+| TransferVenueRegistry           | `0x91d16cb1C02beC431162EC497D23903754A5913E` |
+| SecondaryTradingVenue           | `0x32Ba6df0D68E89e8F5a3F9d02E9CEE1b04e93dB0` |
+| SystemEmergencyController       | `0x799a103d3BA26eF7263cf0f43Ae96f7e090aa96b` |
+| SignedOrderBook                 | `0x1bA4015D529f8c4Cf4C41ce22Cda419C70E83188` |
+| MarketRiskControls              | `0x59bF596530a6d3EC2A0eA06E53456592e2749101` |
+| SettlementRouter                | `0x3B94c5a53eCBa9A2cD97CF75C7A4F3a711d1e7a2` |
+| MatchingEngine                  | `0x7582db0900cA5d94B9fA16077EA8a6BbA7388E46` |
+| SteamRevenueAnalytics           | `0x1a25Df0157A8dA2f82B2b0B35Be07D7D633D1b37` |
+| Demo flow                       | deploy → attach in Remix → purchase → list / fill → trade → deposit → claim → buyback / redemption |
 
 ---
 

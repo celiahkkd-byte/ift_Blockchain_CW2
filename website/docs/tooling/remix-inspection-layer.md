@@ -66,7 +66,8 @@ To load a file:
 2. In the File Explorer, click the folder icon to open a workspace
 3. Upload or paste the relevant interface file from `contracts/remix/` — for example, `ISteamRevenueTokenFull.sol` for the token contract
 
-The available interface files cover every deployed module:
+The available interface files cover every module used across the owner-led and
+governed full-stack deployment paths:
 
 | Interface file | Deployed contract |
 | --- | --- |
@@ -105,6 +106,27 @@ following Remix interface files:
 | `SETTLEMENT_ROUTER_ADDRESS` | `SettlementRouter` | `contracts/remix/ISettlementRouterFull.sol` |
 | `MATCHING_ENGINE_ADDRESS` | `MatchingEngine` | `contracts/remix/IMatchingEngineFull.sol` |
 | `STEAM_REVENUE_ANALYTICS_ADDRESS` | `SteamRevenueAnalytics` | `contracts/remix/ISteamRevenueAnalyticsFull.sol` |
+
+## Current Sepolia Owner-Led Address Book
+
+The current owner-led full-stack deployment recorded in `.env` and
+`.env.example` is:
+
+| Module | Address | Remix file |
+| --- | --- | --- |
+| `Settlement token (USDC)` | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | n/a |
+| `SteamRevenueToken` | `0xAce6e66Eafd6754a6882E3CB4d6f44a3c10Ce8d7` | `contracts/remix/ISteamRevenueTokenFull.sol` |
+| `PrimaryIssuancePool` | `0xEf6F4B02e64256B072addA01282ea83A151314fc` | `contracts/remix/IPrimaryIssuancePoolFull.sol` |
+| `RevenueDistributor` | `0xb4bF09e0D004c23AD9901e66f00D0C71683E69e0` | `contracts/remix/IRevenueDistributorFull.sol` |
+| `BuybackVault` | `0x776fD84305814b65E547C0916816289b4Cbf49Da` | `contracts/remix/IBuybackVaultFull.sol` |
+| `TransferVenueRegistry` | `0x91d16cb1C02beC431162EC497D23903754A5913E` | `contracts/remix/ITransferVenueRegistryFull.sol` |
+| `SecondaryTradingVenue` | `0x32Ba6df0D68E89e8F5a3F9d02E9CEE1b04e93dB0` | `contracts/remix/ISecondaryTradingVenueFull.sol` |
+| `SystemEmergencyController` | `0x799a103d3BA26eF7263cf0f43Ae96f7e090aa96b` | `contracts/remix/ISystemEmergencyControllerFull.sol` |
+| `SignedOrderBook` | `0x1bA4015D529f8c4Cf4C41ce22Cda419C70E83188` | `contracts/remix/ISignedOrderBookFull.sol` |
+| `MarketRiskControls` | `0x59bF596530a6d3EC2A0eA06E53456592e2749101` | `contracts/remix/IMarketRiskControlsFull.sol` |
+| `SettlementRouter` | `0x3B94c5a53eCBa9A2cD97CF75C7A4F3a711d1e7a2` | `contracts/remix/ISettlementRouterFull.sol` |
+| `MatchingEngine` | `0x7582db0900cA5d94B9fA16077EA8a6BbA7388E46` | `contracts/remix/IMatchingEngineFull.sol` |
+| `SteamRevenueAnalytics` | `0x1a25Df0157A8dA2f82B2b0B35Be07D7D633D1b37` | `contracts/remix/ISteamRevenueAnalyticsFull.sol` |
 
 ## What To Compile In Owner-Led Full-Stack Mode
 
