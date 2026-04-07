@@ -18,6 +18,44 @@ Even after Foundry handles deployment and validation, Remix provides a practical
 
 Remix is the readable presentation layer on top of the deployed system. Foundry handles the authoritative deployment and validation.
 
+## Already Deployed? Use Only The Interface Files
+
+If the contracts are already deployed, Remix does not need the full
+implementation files again.
+
+Do not deploy the contracts again in Remix once the system has already been
+deployed on-chain. Clicking **Deploy** in that situation will create fresh
+contracts at fresh addresses, which is not what you want for inspection,
+coursework screenshots, or post-deployment interaction.
+
+If you want to perform a full deployment from scratch, use the repository's
+default deployment path instead of Remix re-deployment:
+
+- default full-stack path: Foundry owner-led deployment via `Deploy.s.sol`
+- production-oriented path: Foundry governed deployment via `DeployGovernedSystem.s.sol`
+
+The `contracts/remix/` files exist specifically to support this lighter
+interaction path:
+
+- avoid the friction and warnings that come from loading the full
+  implementation stack into Remix
+- expose only the ABI / function signatures needed for interaction
+- attach to the contracts that are already live instead of deploying duplicates
+
+Upload only the interaction / interface files from:
+
+- `contracts/remix/`
+
+Then follow this sequence:
+
+1. Upload the relevant interaction file from `contracts/remix/`
+2. Compile that interface file so Remix learns the ABI and function signatures
+3. Open **Deploy & Run Transactions** and set **Environment** to `Injected Provider - MetaMask`
+4. Do not click **Deploy**; use **At Address** to attach the already deployed contract
+
+This is the intended Remix path for inspection, live interaction, and
+coursework demonstration once deployment has already happened.
+
 ## Step 1: Load The Interface Files
 
 The repository includes interface-only attachment files in `contracts/remix/`. These define the full ABI of each deployed contract without including implementation code. Using them means Remix does not need to recompile the full implementation stack.
@@ -47,6 +85,86 @@ The available interface files cover every deployed module:
 | `IMigrationCoordinatorFull.sol` | `MigrationCoordinator` |
 | `ISystemEmergencyControllerFull.sol` | `SystemEmergencyController` |
 | `ISteamRevenueAnalyticsFull.sol` | `SteamRevenueAnalytics` |
+
+## Full-Stack Address Quick Reference
+
+For the 12-module owner-led full-stack, attach the deployed addresses to the
+following Remix interface files:
+
+| Deployment address label | Module | Remix file |
+| --- | --- | --- |
+| `STEAM_REVENUE_TOKEN_ADDRESS` | `SteamRevenueToken` | `contracts/remix/ISteamRevenueTokenFull.sol` |
+| `PRIMARY_ISSUANCE_POOL_ADDRESS` | `PrimaryIssuancePool` | `contracts/remix/IPrimaryIssuancePoolFull.sol` |
+| `REVENUE_DISTRIBUTOR_ADDRESS` | `RevenueDistributor` | `contracts/remix/IRevenueDistributorFull.sol` |
+| `BUYBACK_VAULT_ADDRESS` | `BuybackVault` | `contracts/remix/IBuybackVaultFull.sol` |
+| `TRANSFER_VENUE_REGISTRY_ADDRESS` | `TransferVenueRegistry` | `contracts/remix/ITransferVenueRegistryFull.sol` |
+| `SECONDARY_TRADING_VENUE_ADDRESS` | `SecondaryTradingVenue` | `contracts/remix/ISecondaryTradingVenueFull.sol` |
+| `SYSTEM_EMERGENCY_CONTROLLER_ADDRESS` | `SystemEmergencyController` | `contracts/remix/ISystemEmergencyControllerFull.sol` |
+| `SIGNED_ORDER_BOOK_ADDRESS` | `SignedOrderBook` | `contracts/remix/ISignedOrderBookFull.sol` |
+| `MARKET_RISK_CONTROLS_ADDRESS` | `MarketRiskControls` | `contracts/remix/IMarketRiskControlsFull.sol` |
+| `SETTLEMENT_ROUTER_ADDRESS` | `SettlementRouter` | `contracts/remix/ISettlementRouterFull.sol` |
+| `MATCHING_ENGINE_ADDRESS` | `MatchingEngine` | `contracts/remix/IMatchingEngineFull.sol` |
+| `STEAM_REVENUE_ANALYTICS_ADDRESS` | `SteamRevenueAnalytics` | `contracts/remix/ISteamRevenueAnalyticsFull.sol` |
+
+## What To Compile In Owner-Led Full-Stack Mode
+
+If the current deployment is the owner-led full-stack path, the recommended
+approach is:
+
+1. upload the whole `contracts/remix/` folder to Remix
+2. compile only the 12 attach-target interface files listed below
+3. use `At Address` with the already deployed full-stack addresses
+
+Compile these interface files for the owner-led full-stack:
+
+- `ISteamRevenueTokenFull.sol`
+- `IPrimaryIssuancePoolFull.sol`
+- `IRevenueDistributorFull.sol`
+- `IBuybackVaultFull.sol`
+- `ITransferVenueRegistryFull.sol`
+- `ISecondaryTradingVenueFull.sol`
+- `ISystemEmergencyControllerFull.sol`
+- `ISignedOrderBookFull.sol`
+- `IMarketRiskControlsFull.sol`
+- `ISettlementRouterFull.sol`
+- `IMatchingEngineFull.sol`
+- `ISteamRevenueAnalyticsFull.sol`
+
+These are the interfaces that match the 12 deployed modules in the owner-led
+full-stack rollout.
+
+## When The Other Remix Files Should Be Compiled
+
+The remaining files in `contracts/remix/` exist for shared imports or for the
+governed rollout path. They do not need to be compiled as standalone attach
+targets during an owner-led full-stack demo.
+
+Shared helper files:
+
+- `IRemixCommon.sol`
+- `IRemixSharedTypes.sol`
+
+These should normally be uploaded because the main interface files import them,
+but they are not contracts you attach to with `At Address`.
+
+If the governed rollout is used later, the additional infrastructure mapping is:
+
+| Deployment address label | Module | Remix file |
+| --- | --- | --- |
+| `TIMELOCK_ADDRESS` | `CoreTimelock` | `contracts/remix/ICoreTimelockFull.sol` |
+| `ROLE_MANAGER_ADDRESS` | `RoleManager` | `contracts/remix/IRoleManagerFull.sol` |
+| `MIGRATION_COORDINATOR_ADDRESS` | `MigrationCoordinator` | `contracts/remix/IMigrationCoordinatorFull.sol` |
+
+Governed-only interface files to compile when those addresses exist:
+
+- `ICoreTimelockFull.sol`
+- `IRoleManagerFull.sol`
+- `IMigrationCoordinatorFull.sol`
+
+Compile those governed files only when:
+
+- you deployed through the governed full-stack path, or
+- you need to inspect timelock ownership, role assignments, or migration state in a later governed demonstration
 
 ## Step 2: Compile The Interface
 
@@ -78,7 +196,7 @@ With the interface compiled and the correct wallet address selected:
 2. Paste the deployed contract address into the **At Address** field
 3. Click **At Address**
 
-The contract's full read and write function list will appear below the Deploy panel. The contract is now attached — calls go to the live deployed contract, not to a local simulation.
+The contract's full read and write function list will appear below the Deploy panel. The contract is now attached — calls go to the live deployed contract, not to a local simulation. At this stage you should not be clicking **Deploy** for an already deployed module.
 
 ## What To Inspect
 

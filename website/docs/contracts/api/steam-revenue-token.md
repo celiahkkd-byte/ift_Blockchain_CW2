@@ -9,7 +9,7 @@ slug: /contracts/api/steam-revenue-token
 **Module Area:** Core Product Layer
 
 # SteamRevenueToken
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SteamRevenueToken.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SteamRevenueToken.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SteamRevenueToken.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SteamRevenueToken.sol)
 **Inherits:** `ERC20Base`, `Owned`, `TimelockedGovernance`, `TimelockedRecovery`
 
 **Title:**

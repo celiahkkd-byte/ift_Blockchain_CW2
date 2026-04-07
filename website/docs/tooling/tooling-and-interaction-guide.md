@@ -16,15 +16,3 @@ SVT is a protocol that needs to be deployed, inspected, evidenced, and explained
 | MetaMask | Wallet identity, network selection, approvals, and transaction confirmation |
 | Pinata / IPFS | Hosting product metadata, policy artifacts, and visual identity files |
 | Etherscan | Evidence layer for deployed contracts, verification, and transaction history |
-
-## Why This Section Exists
-
-A complete protocol presentation has to explain:
-
-- what is deployed through scripts
-- what is inspected manually
-- what the wallet is responsible for
-- how metadata is published and linked
-- how public chain evidence is verified
-
-The pages in this section make those boundaries explicit.

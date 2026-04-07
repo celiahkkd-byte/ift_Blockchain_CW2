@@ -9,7 +9,7 @@ slug: /contracts/api/settlement-router
 **Module Area:** Market Layer
 
 # SettlementRouter
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SettlementRouter.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SettlementRouter.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SettlementRouter.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SettlementRouter.sol)
 **Inherits:** `Owned`, `ReentrancyGuard`
 
 **Title:**

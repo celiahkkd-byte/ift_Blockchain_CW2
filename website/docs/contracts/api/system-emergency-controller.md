@@ -9,7 +9,7 @@ slug: /contracts/api/system-emergency-controller
 **Module Area:** Governance and Operations
 
 # SystemEmergencyController
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SystemEmergencyController.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/afe558cbad302315e0990b6ba9f89958a650f0c6/contracts/SystemEmergencyController.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SystemEmergencyController.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/66cfbca75eebc51b602e2dfc2c8e9687a9e79885/contracts/SystemEmergencyController.sol)
 **Inherits:** `Owned`
 
 **Title:**
