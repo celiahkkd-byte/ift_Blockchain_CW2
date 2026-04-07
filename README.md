@@ -10,6 +10,42 @@
 
 ---
 
+## Current Default Mode
+
+The current default repository mode is **owner-led full-stack**.
+
+This means the checked-in default runbook and `.env.example` are arranged for
+the 12-module full-stack deployment through `Deploy.s.sol`, not for the
+timelock-governed bootstrap path.
+
+The reason is operational and grounded in current code constraints:
+
+- the owner-led path already deploys the same 12-module product and market
+  stack used for full lifecycle demonstration, so governance infrastructure is
+  not required to demonstrate the protocol surface itself
+- the governed path is not a single-phase deployment in the current repo: after
+  `DeployGovernedSystem.s.sol`, the system still requires a separate bootstrap
+  sequence before role wiring, venue registration, emergency wiring, and
+  threshold configuration reach their intended governed state
+- the governed path requires `TIMELOCK_OWNER` to be a contract address with
+  deployed code, not a plain EOA, so it depends on an external multisig or
+  equivalent smart-wallet setup existing before deployment begins
+- the governed path also enforces a minimum timelock delay of `1 hours`, so it
+  cannot be reduced to an immediate single-step default rollout
+- after bootstrap, `CoreTimelock.disableOwnerBypass()` must still be executed
+  separately before the intended final governance posture is reached
+
+For those reasons, the governed path is implemented here as a production-style
+or governance-focused rollout, but it is not the default deployment path for
+the repository.
+
+The governed full-stack path is still implemented and documented in this
+repository. It is preserved for production-oriented or governance-focused
+demonstrations, but it is not the default operator path in the current repo
+state.
+
+---
+
 ## Overview
 
 This repository implements a professional ERC-20 prototype for tokenised
