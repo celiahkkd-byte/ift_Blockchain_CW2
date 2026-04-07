@@ -25,9 +25,8 @@ interface-only files in `contracts/remix/` together with
 The example price above means `1.0` settlement-token units for `1` SVT when the
 settlement asset has `6` decimals.
 
-The sequence below matches the current 12-module owner-led full-stack when the
-optional registry, signed-order market stack, emergency controller, and
-analytics helper are all deployed.
+The sequence below matches the current 12-module owner-led full-stack
+deployment shape.
 
 ## 2. Deployment Order
 
@@ -106,7 +105,7 @@ This contract is the deployable secondary-market execution venue. It supports:
 - direct routing of settlement-token proceeds to the seller,
 - explicit accounting of listed inventory.
 
-### Step 8. Optional: Deploy `TransferVenueRegistry`
+### Step 8. Deploy `TransferVenueRegistry`
 
 Constructor inputs:
 
@@ -117,7 +116,7 @@ Constructor inputs:
 - `settlementTokenAddress`: selected ERC-20 settlement token address
 - `transferVenuePolicyURI`: `ipfs://bafkreigugdwi2dlxwtsuumqgazbm6s44oaebhforeiiwofepxewumlboqe`
 
-This optional layer can:
+This layer can:
 
 - register supported on-chain venues,
 - whitelist supported settlement assets,
@@ -126,7 +125,7 @@ This optional layer can:
 - deprecate a supported venue while retaining an on-chain policy trail,
 - expose a reference AMM range anchored to the buyback floor if one exists.
 
-### Step 8A. Optional: Deploy the Signed-Order Market Stack
+### Step 8A. Deploy the Signed-Order Market Stack
 
 Deploy, in order:
 
@@ -162,10 +161,10 @@ Constructor inputs:
 - `buybackVaultAddress`
 - `secondaryTradingVenueAddress`
 
-This optional coordination layer can activate named emergency postures without
+This coordination layer can activate named emergency postures without
 mixing emergency logic into the token, distributor, buyback, or venue modules.
 
-### Step 10. Optional: Deploy `SteamRevenueAnalytics`
+### Step 10. Deploy `SteamRevenueAnalytics`
 
 Constructor inputs:
 
@@ -174,7 +173,7 @@ Constructor inputs:
 - `revenueDistributorAddress`
 - `buybackVaultAddress`
 
-This read-only layer is optional, but useful for demonstrating:
+This read-only layer is useful for demonstrating:
 
 - treasury inventory,
 - sale-pool inventory,
@@ -206,7 +205,7 @@ deposit will auto-lock it.
 
 ### Step 12. Delegate Emergency and Lifecycle Control
 
-If `SystemEmergencyController` is deployed, assign it as:
+Assign `SystemEmergencyController` as:
 
 - `pauseGuardian` on `SteamRevenueToken`
 - `emergencyGuardian` on `PrimaryIssuancePool`
@@ -222,7 +221,7 @@ If `SystemEmergencyController` is deployed, assign it as:
 This gives the system a coherent emergency posture during a settlement-token or
 venue incident.
 
-If the signed-order stack is also deployed, additionally assign:
+For the current full-stack path, additionally assign:
 
 - `emergencyGuardian` on `MarketRiskControls`
 - `emergencyGuardian` on `MatchingEngine`
@@ -248,7 +247,7 @@ Then register the deployable orderbook venue:
 
 - `registerVenue(secondaryTradingVenueAddress, ORDERBOOK, true, true, settlementTokenAddress, 0, 0, 0, transferVenuePolicyURI)` on `TransferVenueRegistry`
 
-If the signed-order stack is deployed, also register:
+Also register:
 
 - `registerVenue(matchingEngineAddress, ORDERBOOK, true, false, settlementTokenAddress, 0, 0, 0, marketPolicyURI)` on `TransferVenueRegistry`
 
@@ -308,9 +307,7 @@ inventory does not accrue holder revenue while escrowed in the venue. Once the
 purchase settles and the buyer receives the tokens, that inventory returns to
 circulating claimable supply.
 
-### Step 16A. Optional: Demonstrate a Signed-Order Match
-
-If the signed-order stack is deployed:
+### Step 16A. Demonstrate a Signed-Order Match
 
 - approve `SettlementRouter` from the maker wallet for the asset it is offering
 - approve `SettlementRouter` from the taker wallet for the counter-asset leg

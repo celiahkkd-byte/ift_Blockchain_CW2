@@ -652,34 +652,45 @@ The product should be explained as a full lifecycle:
 10. optional buyback / redemption,
 11. optional supply retirement through burn.
 
-## 14. Minimal Transaction Flow
+## 14. Current Full-Stack Transaction Flow
 
 1. Deploy `SteamRevenueToken`.
 2. Deploy `PrimaryIssuancePool`.
 3. Deploy `RevenueDistributor`.
 4. Deploy `BuybackVault`.
-5. Deploy `SecondaryTradingVenue`.
-6. Optionally deploy `TransferVenueRegistry` and `SteamRevenueAnalytics`.
-7. Bind the token to the distributor through
-   `proposeRevenueDistributor(...) -> acceptTokenBinding()`.
-8. If `TransferVenueRegistry` is used, assign it as `venueRegistryAdmin` on
-   `RevenueDistributor` and register `SecondaryTradingVenue` as a
-   claim-excluded supported venue.
-9. Optionally call `lockRevenueDistributor()` after verifying the binding.
-10. Release a treasury tranche into the sale pool.
-11. Investors approve the sale contract and purchase `SVT`.
-12. Existing holders may create listings in `SecondaryTradingVenue`, and later
-    buyers may acquire those positions with the settlement token.
-13. The issuer or revenue operator schedules and reports each formal accounting
+5. Deploy `TransferVenueRegistry`.
+6. Deploy `SecondaryTradingVenue`.
+7. Deploy `SignedOrderBook`.
+8. Deploy `MarketRiskControls`.
+9. Deploy `SettlementRouter`.
+10. Deploy `MatchingEngine`.
+11. Deploy `SystemEmergencyController`.
+12. Deploy `SteamRevenueAnalytics`.
+13. Bind the token to the distributor through
+    `proposeRevenueDistributor(...) -> acceptTokenBinding()`.
+14. Assign `TransferVenueRegistry` as `venueRegistryAdmin` on
+    `RevenueDistributor`, register `SecondaryTradingVenue` as a
+    claim-excluded supported venue, and register `MatchingEngine` as the
+    advanced-market venue when the signed-order stack is active.
+15. Set the signed-order settlement asset and fee model, then assign
+    `SystemEmergencyController` as the emergency / lifecycle controller across
+    the core and market modules with the current reserve and distress
+    thresholds.
+16. Optionally call `lockRevenueDistributor()` after verifying the binding.
+17. Release a treasury tranche into the sale pool.
+18. Investors approve the sale contract and purchase `SVT`.
+19. Existing holders may create listings in `SecondaryTradingVenue`, or sign
+    orders for settlement through `MatchingEngine`.
+20. The issuer or revenue operator schedules and reports each formal accounting
     period through the distributor where obligation tracking is desired.
-14. The issuer or revenue operator deposits each accounting period through the
+21. The issuer or revenue operator deposits each accounting period through the
     distributor.
-15. The first successful formal revenue deposit auto-locks the binding if it
+22. The first successful formal revenue deposit auto-locks the binding if it
     was not manually locked earlier.
-16. Holders claim settlement-token revenue through the distributor.
-17. If thresholds are breached, the emergency controller can enter Distress and
+23. Holders claim settlement-token revenue through the distributor.
+24. If thresholds are breached, the emergency controller can enter Distress and
     later Liquidation if cure fails.
-18. If the issuer activates a funded buyback path, holders may redeem through
+25. If the issuer activates a funded buyback path, holders may redeem through
     `BuybackVault`.
 
 ## 15. Report Framing Note
