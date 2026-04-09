@@ -9,7 +9,7 @@ slug: /contracts/api/migration-coordinator
 **Module Area:** Governance and Operations
 
 # MigrationCoordinator
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5a0b67142856c182c2551b118849605a77e0bc3/contracts/MigrationCoordinator.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/b5a0b67142856c182c2551b118849605a77e0bc3/contracts/MigrationCoordinator.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/MigrationCoordinator.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/MigrationCoordinator.sol)
 **Inherits:** `Owned`
 
 **Title:**
