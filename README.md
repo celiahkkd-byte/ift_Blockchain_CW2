@@ -65,6 +65,51 @@ that adds formal issuer/operator reporting obligations and a threshold-based
 
 ---
 
+## Documentation Site
+
+The repository also includes a Docusaurus documentation site in `website/`.
+It contains the narrative protocol pages, generated contract API reference
+pages, diagrams, and the public-facing documentation homepage.
+
+For a new computer that has just downloaded the repository, use this full
+build-and-open flow:
+
+```bash
+cd /path/to/ift_Blockchain_CW2
+cd website
+npm install
+npm run build
+npm run serve
+```
+
+Requirements:
+
+- Node.js `>=18 <23`
+- `npm`
+
+What these commands do:
+
+- `npm install`: installs the website dependencies from `website/package.json`
+- `npm run build`: rebuilds the static site and regenerates the contract API
+  pages
+- `npm run serve`: opens a local preview server for the generated site
+
+After `npm run serve`, open the address shown in the terminal. Docusaurus will
+usually serve the site at `http://localhost:3000/` if that port is available.
+
+If you want a live-editing preview instead of a static build preview, run:
+
+```bash
+cd website
+npm start
+```
+
+The generated contract API pages in `website/docs/contracts/api/` are rebuilt
+automatically through `npm run build` and `npm start`; do not edit those
+generated pages directly.
+
+---
+
 ## System Modules
 
 ### Core Product Layer
