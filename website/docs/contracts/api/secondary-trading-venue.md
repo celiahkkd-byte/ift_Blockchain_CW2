@@ -9,7 +9,7 @@ slug: /contracts/api/secondary-trading-venue
 **Module Area:** Market Layer
 
 # SecondaryTradingVenue
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/SecondaryTradingVenue.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/SecondaryTradingVenue.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/fca718826d6752f4984dbace86ebc1fc8662b95f/contracts/SecondaryTradingVenue.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/fca718826d6752f4984dbace86ebc1fc8662b95f/contracts/SecondaryTradingVenue.sol)
 **Inherits:** `Owned`, `ReentrancyGuard`, `TimelockedRecovery`, `ISecondaryTradingVenueMigrationControl`
 
 **Title:**

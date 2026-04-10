@@ -179,8 +179,10 @@ zsh script/validate-clean.sh
 | **Governed full-stack** | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Timelock + multisig rollout                 |
 | **Remix**               | [docs/remix-deployment.md](docs/remix-deployment.md) | Classroom / MetaMask demo                   |
 
-For attachment-only inspection in Remix, use the dedicated interface layer in
-`contracts/remix/`; usage and module mapping are documented in
+If Remix shows contract-size or full-compilation warnings when loading the
+implementation contracts, the repository also provides lightweight interaction
+files in `contracts/remix/`. They are useful for ABI-level inspection,
+attachment, and demo flows in Remix; usage and module mapping are documented in
 [docs/remix-interface-layer.md](docs/remix-interface-layer.md).
 
 ### Owner-Led Sepolia Runbook
@@ -421,9 +423,10 @@ Test organisation:
 1. Deploy the full 12-module owner-led stack through `Deploy.s.sol` /
    `script/deploy-testnet.sh`, then use that live deployment as the Remix
    demonstration target.
-2. In Remix, upload `contracts/remix/`, compile the required interface files,
-   choose `Injected Provider - MetaMask`, and use `At Address` to attach the
-   already deployed contracts instead of deploying duplicates.
+2. If Remix warns about file size or full implementation compilation friction,
+   upload the lightweight interaction files from `contracts/remix/`, compile
+   the required interface files, choose `Injected Provider - MetaMask`, and
+   use `At Address` to attach the already deployed contracts.
 3. Confirm the live wiring: token-distributor binding, emergency-controller
    assignment, settlement-asset allowance, venue registration, and treasury
    inventory release into `PrimaryIssuancePool`.
@@ -472,7 +475,7 @@ Current owner-led full-stack Sepolia deployment:
 | [docs/architecture.md](docs/architecture.md) | Module boundaries, fund flows, lifecycle     |
 | [docs/owner-led-quickstart.md](docs/owner-led-quickstart.md) | Owner-led deployment runbook |
 | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Governed deployment runbook |
-| [docs/remix-deployment.md](docs/remix-deployment.md) | Remix deployment steps        |
+| [docs/remix-deployment.md](docs/remix-deployment.md) | Remix demo / interaction steps |
 | [docs/foundry-deployment.md](docs/foundry-deployment.md) | Foundry supplementary workflow |
 | [docs/governance-posture.md](docs/governance-posture.md) | Governance baseline and recovery |
 | [docs/secondary-market.md](docs/secondary-market.md) | Market design and venue policy |

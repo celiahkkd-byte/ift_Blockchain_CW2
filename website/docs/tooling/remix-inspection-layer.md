@@ -18,10 +18,18 @@ Even after Foundry handles deployment and validation, Remix provides a practical
 
 Remix is the readable presentation layer on top of the deployed system. Foundry handles the authoritative deployment and validation.
 
-## Already Deployed? Use Only The Interface Files
+## When To Use The Lightweight Remix Files
 
 If the contracts are already deployed, Remix does not need the full
 implementation files again.
+
+The repository includes lightweight interaction files in:
+
+- `contracts/remix/`
+
+They exist mainly to reduce the friction that can appear in Remix when the full
+implementation stack is loaded, including contract-size and compilation
+warnings.
 
 Do not deploy the contracts again in Remix once the system has already been
 deployed on-chain. Clicking **Deploy** in that situation will create fresh
@@ -37,14 +45,10 @@ default deployment path instead of Remix re-deployment:
 The `contracts/remix/` files exist specifically to support this lighter
 interaction path:
 
-- avoid the friction and warnings that come from loading the full
+- reduce the friction and warnings that come from loading the full
   implementation stack into Remix
 - expose only the ABI / function signatures needed for interaction
 - attach to the contracts that are already live instead of deploying duplicates
-
-Upload only the interaction / interface files from:
-
-- `contracts/remix/`
 
 Then follow this sequence:
 

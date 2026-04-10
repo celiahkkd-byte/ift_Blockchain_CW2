@@ -11,8 +11,13 @@ scripted deployment and validation toolchain.
 For coursework purposes, the deployer should be described consistently as the
 `SPV issuer`.
 
+If Remix produces contract-size or full-compilation warnings when the complete
+implementation contracts are loaded into the browser workspace, the repository
+also provides lightweight interaction files in `contracts/remix/`. Those files
+are most useful for attachment, inspection, and demo interaction in Remix.
+
 For clean attachment to already deployed contracts in Remix, use the dedicated
-interface-only files in `contracts/remix/` together with
+lightweight interface files in `contracts/remix/` together with
 [docs/remix-interface-layer.md](remix-interface-layer.md).
 
 ## 1. Illustrative Parameters
