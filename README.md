@@ -425,21 +425,32 @@ Test organisation:
    demonstration target.
 2. If Remix warns about file size or full implementation compilation friction,
    upload the lightweight interaction files from `contracts/remix/`, compile
-   the required interface files, choose `Injected Provider - MetaMask`, and
-   use `At Address` to attach the already deployed contracts.
+   the required interfaces, choose **Injected Provider - MetaMask**, and use
+   **At Address** to attach the already deployed contracts.
 3. Confirm the live wiring: token-distributor binding, emergency-controller
    assignment, settlement-asset allowance, venue registration, and treasury
-   inventory release into `PrimaryIssuancePool`.
-4. Execute primary issuance through `PrimaryIssuancePool`.
-5. Demonstrate secondary transferability either through
-   `SecondaryTradingVenue` or through the signed-order stack
-   (`SignedOrderBook`, `SettlementRouter`, `MatchingEngine`) under
-   `TransferVenueRegistry` and `MarketRiskControls`.
-6. Deposit revenue with disclosure metadata through `RevenueDistributor` and
+   inventory release into the primary sale pool.
+4. Execute primary issuance through the primary issuance pool.
+5. Demonstrate secondary transferability through the custodial venue or
+   through the signed-order path, with venue-registry and market-risk checks
+   still active.
+6. Deposit revenue with disclosure metadata through the revenue distributor and
    claim from holder wallets.
-7. Optionally fund `BuybackVault`, open a buyback window, redeem tokens, and
-   inspect analytics / lifecycle posture through `SteamRevenueAnalytics` and
-   `SystemEmergencyController`.
+7. Optionally fund the buyback vault, open a buyback window, redeem tokens,
+   and inspect analytics or lifecycle posture through the analytics and
+   emergency-controller layers.
+
+Key module mapping for this demo flow:
+
+- token representation and inventory control: `SteamRevenueToken`
+- primary sale and treasury release: `PrimaryIssuancePool`
+- revenue deposit, reporting, and holder claims: `RevenueDistributor`
+- buyback / redemption path: `BuybackVault`
+- custodial secondary trading: `SecondaryTradingVenue`
+- signed-order secondary trading: `SignedOrderBook`, `SettlementRouter`, and `MatchingEngine`
+- venue and market policy controls: `TransferVenueRegistry` and `MarketRiskControls`
+- lifecycle and emergency control: `SystemEmergencyController`
+- read-only posture and aggregate inspection: `SteamRevenueAnalytics`
 
 Detailed step-by-step: [docs/remix-deployment.md](docs/remix-deployment.md).
 

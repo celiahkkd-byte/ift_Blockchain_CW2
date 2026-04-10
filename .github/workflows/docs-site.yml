@@ -20,6 +20,8 @@ concurrency:
 jobs:
   build-site:
     runs-on: ubuntu-latest
+    outputs:
+      pages_ready: ${{ steps.pages_config.outcome == 'success' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -46,19 +48,19 @@ jobs:
         run: npm run build
 
       - name: Configure GitHub Pages
+        id: pages_config
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        continue-on-error: true
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload Pages artifact
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.pages_config.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: website/build
 
   deploy-site:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && needs.build-site.outputs.pages_ready == 'true'
     needs: build-site
     runs-on: ubuntu-latest
     environment:
