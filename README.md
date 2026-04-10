@@ -61,7 +61,7 @@ policy.
 The current repository state includes a redeploy-required lifecycle upgrade
 that adds formal issuer/operator reporting obligations and a threshold-based
 `Normal -> Distress -> Liquidation -> Closed` lifecycle. The design note is at
-[docs/protocol-distress-design.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/protocol-distress-design.md).
+[docs/protocol-distress-design.md](docs/protocol-distress-design.md).
 
 ---
 
