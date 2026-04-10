@@ -6,7 +6,8 @@ This directory contains the Docusaurus documentation site for the SVT protocol.
 
 - `docs/`: curated narrative pages
 - `docs/contracts/api/`: generated Solidity reference pages
-- `docs/_diagrams/`: protocol diagrams stored as `*.drawio.svg` so the same file can be displayed by Docusaurus and re-opened in draw.io/diagrams.net
+- `docs/_diagrams/`: editable `*.drawio` source files plus exported `*.svg` assets
+- `static/img/diagrams/`: the actual website-facing SVG assets referenced by the docs pages
 - `scripts/generate-contract-docs.mjs`: turns `forge doc` output into Docusaurus-ready contract pages
 - `scripts/sync-site-assets.mjs`: copies shared metadata assets into `static/` before local preview and production builds
 - `src/`: homepage and theme overrides
@@ -48,27 +49,32 @@ When `npm start` is running, changes to `../metadata/svt-system-cover.svg` are w
 
 ## Diagram Workflow
 
-The protocol diagrams now use a single-file workflow:
+The protocol diagrams now use a paired source/export workflow:
 
-- each diagram is stored in `docs/_diagrams/` as `*.drawio.svg`
-- Docusaurus displays that exact file directly
-- you should edit that exact file in draw.io / diagrams.net instead of maintaining a separate source copy
+- `docs/_diagrams/*.drawio` is the editable source file for diagrams.net / draw.io
+- `docs/_diagrams/*.svg` is the exported diagram file kept alongside the source
+- `static/img/diagrams/*.svg` is the website-facing asset path used by the docs pages
 
-Important:
-
-- the current files were produced in-repo as SVG diagrams and then moved into the `*.drawio.svg` workflow
-- after you open one in draw.io and re-save it as SVG with "Include a copy of my diagram" enabled, it becomes a true editable draw.io SVG source file
-- from that point onward, the same file is both the source and the displayed website asset
+This means the authoritative editable source now exists in-repo for every
+diagram, while the website still displays the matching SVG export.
 
 Recommended edit flow:
 
 ```text
 1. Open draw.io / diagrams.net
-2. Import the target *.drawio.svg file from website/docs/_diagrams/
+2. Import the target *.drawio file from website/docs/_diagrams/
 3. Adjust the diagram
 4. Export as SVG
-5. Enable "Include a copy of my diagram"
-6. Save back to the same *.drawio.svg path
+5. Enable "Include a copy of my diagram" if you want the SVG export itself to remain reopenable
+6. Save the export back to the matching `docs/_diagrams/*.svg` path
+7. Copy the updated SVG into `static/img/diagrams/` so the site renders the new version
 ```
 
-After saving over the same file, refresh the docs site and the updated diagram will appear immediately. There is no second SVG file to overwrite elsewhere.
+Example:
+
+- edit `docs/_diagrams/architecture-system-map.drawio`
+- export to `docs/_diagrams/architecture-system-map.svg`
+- copy to `static/img/diagrams/architecture-system-map.svg`
+
+After exporting over the matching SVG file, refresh the docs site and the
+updated diagram will appear immediately.

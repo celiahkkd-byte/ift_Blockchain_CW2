@@ -9,7 +9,7 @@ slug: /contracts/api/buyback-vault
 **Module Area:** Core Product Layer
 
 # BuybackVault
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/BuybackVault.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/BuybackVault.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/BuybackVault.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/BuybackVault.sol)
 **Inherits:** `Owned`, `ReentrancyGuard`, `TimelockedGovernance`, `TimelockedRecovery`, `IBuybackVaultMigrationControl`
 
 **Title:**

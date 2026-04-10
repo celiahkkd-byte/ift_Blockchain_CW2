@@ -9,7 +9,7 @@ The SVT protocol is deliberately modular. The architecture is a structured syste
 
 ## System Architecture Diagram
 
-![System architecture map](../_diagrams/architecture-system-map.drawio.svg)
+![System architecture map](/img/diagrams/architecture-system-map.svg)
 
 *Diagram: the protocol is organised into governance, core product, market, and operations layers, with panel-to-panel arrows showing the dominant authority and dependency directions.*
 
@@ -17,21 +17,9 @@ The SVT protocol is deliberately modular. The architecture is a structured syste
 
 This diagram shows how settlement tokens (payments) and SVT tokens flow through the system.
 
-![Fund flow diagram](../_diagrams/architecture-fund-flow.drawio.svg)
+![Fund flow diagram](/img/diagrams/architecture-fund-flow.svg)
 
 *Diagram: issuance, distribution, and exit flows use different operational lanes even though they all sit inside the same protocol shell.*
-
-**Flow legend:**
-
-| Step | Path | Description |
-| --- | --- | --- |
-| ① | Treasury → PrimaryIssuancePool | Treasury releases SVT inventory into the sale pool |
-| ② | Investor ↔ PrimaryIssuancePool | Investor pays settlement tokens, receives SVT |
-| ③ | Operator → RevenueDistributor | Revenue operator deposits period revenue |
-| ④ | RevenueDistributor → Investor | Holder claims their pro-rata distribution |
-| ⑤ | Investor ↔ BuybackVault | Holder redeems SVT for settlement tokens (SVT is burned) |
-| ⑥ | Investor ↔ SecondaryTradingVenue | Custodial escrow listing and secondary purchase |
-| ⑦ | Investor ↔ MatchingEngine → SettlementRouter | Signed-order execution with non-custodial settlement |
 
 ## Layer Narrative
 
@@ -55,7 +43,7 @@ This diagram shows how settlement tokens (payments) and SVT tokens flow through 
 
 The architecture provides both custodial and non-custodial secondary-market paths:
 
-![Market path comparison](../_diagrams/architecture-market-paths.drawio.svg)
+![Market path comparison](/img/diagrams/architecture-market-paths.svg)
 
 *Diagram: the custodial venue and the signed-order stack solve secondary movement differently, with policy modules sitting above both execution paths.*
 
@@ -81,22 +69,6 @@ Together, they make the system governed infrastructure with explicit ownership, 
 ### Analytics Layer
 
 `SteamRevenueAnalytics` is an inspection helper that packages inventory, reserve coverage, policy posture, and lifecycle visibility into a read-only layer useful in demonstrations and audits.
-
-## Dependency Boundaries
-
-![Dependency boundary map](../_diagrams/architecture-dependency-map.drawio.svg)
-
-*Diagram: the token layer is the upstream spine, while governance and emergency control sit above the contracts that change operational posture.*
-
-The main dependency logic is:
-
-- the token layer is upstream of issuance, distribution, buyback, and market modules
-- the distributor depends on the token and primary-sale pool to compute claimable circulating supply
-- market modules depend on the token, settlement token, and governance policy modules
-- the emergency controller depends on the core stateful modules to orchestrate system-wide postures
-- governance and migration modules sit above operational modules
-
-That separation keeps cash-flow logic, market logic, and governance logic in distinct, independently auditable contracts.
 
 ## Why The Architecture Matters
 

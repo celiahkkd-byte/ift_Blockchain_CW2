@@ -9,7 +9,7 @@ The SVT protocol manages the on-chain lifecycle of the **tokenised revenue-right
 
 ## Lifecycle Overview
 
-![Lifecycle overview diagram](../_diagrams/lifecycle-overview.drawio.svg)
+![Lifecycle overview diagram](/img/diagrams/lifecycle-overview.svg)
 
 *Diagram: the active product path, distress escalation path, and redemption branch are separated so the lifecycle reads as an ordered operational system rather than a single tangled loop.*
 
@@ -17,7 +17,7 @@ The SVT protocol manages the on-chain lifecycle of the **tokenised revenue-right
 
 The protocol defines four formal states. Transitions are controlled by `SystemEmergencyController` based on threshold monitoring and cure outcomes.
 
-![Lifecycle state machine](../_diagrams/lifecycle-state-machine.drawio.svg)
+![Lifecycle state machine](/img/diagrams/lifecycle-state-machine.svg)
 
 *Diagram: normal operation, distress, liquidation, and closure each have a different operational meaning, with cure returning the protocol to normal and uncured distress escalating downward.*
 
@@ -107,10 +107,6 @@ Revenue is deposited into `RevenueDistributor`, either as direct holder revenue 
 Holders then claim against the funded distributor balance. The claim lifecycle is separate from the token contract itself.
 
 ## 8. Distress State
-
-![Distress escalation diagram](../_diagrams/lifecycle-distress-path.drawio.svg)
-
-*Diagram: multiple failure families converge into one distress posture; the branching logic is then governed by whether the cure window is satisfied.*
 
 The lifecycle controller can move the protocol from Normal to Distress when thresholds show serious weakness, including:
 
