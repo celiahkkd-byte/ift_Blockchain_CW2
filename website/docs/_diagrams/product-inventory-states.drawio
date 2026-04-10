@@ -1,0 +1,90 @@
+<mxfile host="app.diagrams.net" agent="Codex">
+  <diagram id="product-inventory-states" name="Page-1">
+    <mxGraphModel dx="1758" dy="1099" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="2" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FBF8F3;strokeColor=none;strokeWidth=1;" vertex="1">
+          <mxGeometry height="410" width="1560" as="geometry" />
+        </mxCell>
+        <mxCell id="3" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FFFDF9;strokeColor=#E7DDD0;strokeWidth=2;" vertex="1">
+          <mxGeometry height="362" width="1504" x="28" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="4" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#6B5645;fontSize=13;fontFamily=Avenir Next;fontStyle=2;" value="&lt;div&gt;Supply Topology&lt;/div&gt;" vertex="1">
+          <mxGeometry height="24.85" width="140.9" x="72" y="79.7" as="geometry" />
+        </mxCell>
+        <mxCell id="5" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#162028;fontSize=27;fontFamily=Avenir Next;fontStyle=1;" value="&lt;div&gt;How Fixed Supply Moves Through Treasury, Sale, Circulation, And Burn&lt;/div&gt;" vertex="1">
+          <mxGeometry height="45.15" width="1158.32" x="72" y="106.3" as="geometry" />
+        </mxCell>
+        <mxCell id="6" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#EAF3FF;strokeColor=#9FC0E7;strokeWidth=2;" vertex="1">
+          <mxGeometry height="66" width="230" x="80" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="7" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#162028;fontSize=18;fontFamily=Avenir Next;fontStyle=1;" value="&lt;div&gt;Treasury Inventory&lt;/div&gt;" vertex="1">
+          <mxGeometry height="32.1" width="220.88" x="112" y="222.2" as="geometry" />
+        </mxCell>
+        <mxCell id="9" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#FFF8EF;strokeColor=#D8B186;strokeWidth=2;" vertex="1">
+          <mxGeometry height="50" width="200" x="440" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="10" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#162028;fontSize=18;fontFamily=Avenir Next;fontStyle=1;" value="&lt;div&gt;Sale-Pool Inventory&lt;/div&gt;" vertex="1">
+          <mxGeometry height="32.1" width="232.04" x="460" y="227.39999999999998" as="geometry" />
+        </mxCell>
+        <mxCell id="12" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F4FBF6;strokeColor=#9BC8A4;strokeWidth=2;" vertex="1">
+          <mxGeometry height="50" width="190" x="730" y="218.45" as="geometry" />
+        </mxCell>
+        <mxCell id="13" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#162028;fontSize=18;fontFamily=Avenir Next;fontStyle=1;" value="&lt;div&gt;Circulating Supply&lt;/div&gt;" vertex="1">
+          <mxGeometry height="32.1" width="170" x="740" y="227.4" as="geometry" />
+        </mxCell>
+        <mxCell id="15" parent="1" style="whiteSpace=wrap;html=1;rounded=1;arcSize=12;fillColor=#F9F3F2;strokeColor=#D7A7A1;strokeWidth=2;" vertex="1">
+          <mxGeometry height="50" width="156" x="1103.84" y="218.45" as="geometry" />
+        </mxCell>
+        <mxCell id="16" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#162028;fontSize=18;fontFamily=Avenir Next;fontStyle=1;" value="&lt;div&gt;Burned Supply&lt;/div&gt;" vertex="1">
+          <mxGeometry height="32.1" width="165.08" x="1120" y="227.39999999999998" as="geometry" />
+        </mxCell>
+        <mxCell id="18" edge="1" parent="1" style="edgeStyle=none;html=1;rounded=0;strokeColor=#8C6A4C;strokeWidth=3;endArrow=block;endFill=1;entryX=0.017;entryY=0.388;entryDx=0;entryDy=0;entryPerimeter=0;" target="9">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="310" y="237.72" as="sourcePoint" />
+            <mxPoint x="370" y="237.72" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="20" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#5F4B3A;fontSize=12;fontFamily=Avenir Next;fontStyle=2;" value="&lt;div&gt;release treasury&lt;/div&gt;" vertex="1">
+          <mxGeometry height="23.4" width="139.04" x="320.96" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="21" edge="1" parent="1" style="edgeStyle=none;html=1;rounded=0;strokeColor=#8C6A4C;strokeWidth=3;endArrow=block;endFill=1;entryX=0;entryY=0.427;entryDx=0;entryDy=0;entryPerimeter=0;" target="12">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="640" y="237.77" as="sourcePoint" />
+            <mxPoint x="680" y="238" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="23" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#5F4B3A;fontSize=12;fontFamily=Avenir Next;fontStyle=2;" value="&lt;div&gt;primary sale&lt;/div&gt;" vertex="1">
+          <mxGeometry height="23.4" width="109.28" x="650" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="24" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=0;strokeColor=#8C6A4C;strokeWidth=3;endArrow=block;endFill=1;" target="15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+            <mxPoint x="920" y="242.9" as="sourcePoint" />
+            <mxPoint x="1052.028" y="247.1" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="26" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#5F4B3A;fontSize=12;fontFamily=Avenir Next;fontStyle=2;" value="&lt;div&gt;burn or buyback redemption&lt;/div&gt;" vertex="1">
+          <mxGeometry height="23.4" width="213.44" x="930" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="27" edge="1" parent="1" source="9" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=0;strokeColor=#8C6A4C;strokeWidth=3;endArrow=block;endFill=1;entryX=0.461;entryY=1.003;entryDx=0;entryDy=0;entryPerimeter=0;exitX=0.4;exitY=0.995;exitDx=0;exitDy=0;exitPerimeter=0;" target="15">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="520" y="310" />
+              <mxPoint x="1176" y="310" />
+            </Array>
+            <mxPoint x="520" y="288" as="sourcePoint" />
+            <mxPoint x="1174.9759999999999" y="285" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="29" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#5F4B3A;fontSize=12;fontFamily=Avenir Next;fontStyle=2;" value="&lt;div&gt;direct burn of unsold sale inventory&lt;/div&gt;" vertex="1">
+          <mxGeometry height="23.4" width="210" x="750" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="UR9wvbIixUXUbydaYX_i-32" edge="1" parent="1" source="13" style="edgeStyle=none;curved=1;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;fontSize=12;startSize=8;endSize=8;" target="13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

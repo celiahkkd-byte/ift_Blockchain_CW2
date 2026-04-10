@@ -9,7 +9,7 @@ slug: /contracts/api/core-timelock
 **Module Area:** Governance and Operations
 
 # CoreTimelock
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/CoreTimelock.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/CoreTimelock.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/CoreTimelock.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/CoreTimelock.sol)
 **Inherits:** `Owned`
 
 **Title:**

@@ -13,7 +13,7 @@ The product is a revenue-right instrument with explicit accounting, distribution
 
 ## Why This Asset Is Suitable For Tokenisation
 
-![Tokenisation fit diagram](../_diagrams/product-tokenisation-fit.drawio.svg)
+![Tokenisation fit diagram](/img/diagrams/product-tokenisation-fit.svg)
 
 *Diagram: asset characteristics map into token-structure choices and then into the product-level benefits claimed by SVT.*
 
@@ -123,7 +123,7 @@ The product keeps a fixed supply from deployment. Follow-on financing is handled
 
 The four inventory states are:
 
-![Inventory state flow](../_diagrams/product-inventory-states.drawio.svg)
+![Inventory state flow](/img/diagrams/product-inventory-states.svg)
 
 *Diagram: fixed supply moves from treasury to sale pool, then to circulating holders, with burn paths as the terminal supply sink.*
 

@@ -9,7 +9,7 @@ slug: /contracts/api/steam-revenue-analytics
 **Module Area:** Governance and Operations
 
 # SteamRevenueAnalytics
-> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/analytics/SteamRevenueAnalytics.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/e1ba45ad937727765ecf45c85b68ee48e8e8ec12/contracts/analytics/SteamRevenueAnalytics.sol)
+> Source: [https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/analytics/SteamRevenueAnalytics.sol](https://github.com/celiahkkd-byte/ift_Blockchain_CW2/blob/48172d28e69b09bdd1df3e7e13ef1c660ad972ae/contracts/analytics/SteamRevenueAnalytics.sol)
 **Title:**
 Steam Revenue Analytics
 
