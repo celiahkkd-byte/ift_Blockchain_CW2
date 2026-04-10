@@ -177,7 +177,7 @@ zsh script/validate-clean.sh
 |-------------------------|----------------------------------------------------|---------------------------------------------|
 | **Owner-led full-stack**| [docs/owner-led-quickstart.md](docs/owner-led-quickstart.md) | Single-wallet 12-module demo or coursework  |
 | **Governed full-stack** | [docs/governed-operator-guide.md](docs/governed-operator-guide.md) | Timelock + multisig rollout                 |
-| **Remix**               | [docs/remix-deployment.md](docs/remix-deployment.md) | Classroom / MetaMask demo                   |
+| **Remix**               | [docs/remix-deployment.md](docs/remix-deployment.md) | MetaMask demo                   |
 
 If Remix shows contract-size or full-compilation warnings when loading the
 implementation contracts, the repository also provides lightweight interaction
