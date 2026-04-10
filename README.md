@@ -71,6 +71,10 @@ The repository also includes a Docusaurus documentation site in `website/`.
 It contains the narrative protocol pages, generated contract API reference
 pages, diagrams, and the public-facing documentation homepage.
 
+<p align="center">
+  <img src="docs/screenshots/website-homepage.png" alt="SVT Protocol Documentation Site" width="900"/>
+</p>
+
 For a new computer that has just downloaded the repository, use this full
 build-and-open flow:
 
