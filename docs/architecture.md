@@ -664,7 +664,7 @@ The current protocol adds a threshold-driven lifecycle on top of that matrix:
 - `Closed` -> no further ordinary operation.
 
 The detailed matrix is documented in
-[emergency-matrix.md](/Users/celiawong/Desktop/BH_007blockchain_CW2/docs/emergency-matrix.md).
+[emergency-matrix.md](emergency-matrix.md).
 
 ## 11. Analytics Layer
 
